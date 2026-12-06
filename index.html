@@ -223,8 +223,15 @@ footer .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 </div>
 
 <script>
-/* Настройки Firebase. Пока здесь null, книги хранятся только в браузере. */
-const FIREBASE_CONFIG = null;
+/* Настройки Firebase (публичные ключи веб-приложения) */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyCJAYOygchOIMnE71gvxM4sMC19SoR7pAg",
+  authDomain: "biblioteka-77b63.firebaseapp.com",
+  projectId: "biblioteka-77b63",
+  storageBucket: "biblioteka-77b63.firebasestorage.app",
+  messagingSenderId: "686815936180",
+  appId: "1:686815936180:web:7a6c0a654353b67d5121e1"
+};
 </script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -489,7 +496,7 @@ const AERR = { 'auth/invalid-email':'Похоже, в почте опечатк�
   'auth/weak-password':'Пароль слишком короткий: нужно минимум 6 символов', 'auth/invalid-credential':'Неверная почта или пароль',
   'auth/wrong-password':'Неверная почта или пароль', 'auth/user-not-found':'Такого аккаунта нет. Создай новый',
   'auth/missing-password':'Введи пароль', 'auth/too-many-requests':'Слишком много попыток. Подожди немного',
-  'auth/network-request-failed':'Нет интернета' };
+  'auth/network-request-failed':'Нет интернета', 'auth/api-key-not-valid.-please-pass-a-valid-api-key.':'Ошибка ключа сайта', 'auth/unauthorized-domain':'Этот адрес не разрешён в настройках Firebase', 'auth/operation-not-allowed':'Вход по почте не включён в Firebase' };
 let signup = false;
 function authMode(){ $('ah').textContent = signup ? 'Привет!' : 'С возвращением';
   $('ap').textContent = signup ? 'Создай аккаунт, и твои книги будут сохраняться навсегда и на всех устройствах' : 'Войди, чтобы открыть свою библиотеку на любом устройстве';
@@ -507,7 +514,7 @@ if (FIREBASE_CONFIG && window.firebase) {
   $('af').addEventListener('submit', async e => { e.preventDefault();
     const em = $('ae').value.trim(), pw = $('aw').value; $('ab').disabled = true; $('aerr').textContent = '';
     try { signup ? await auth.createUserWithEmailAndPassword(em, pw) : await auth.signInWithEmailAndPassword(em, pw); }
-    catch(err) { $('aerr').textContent = AERR[err.code] || 'Что-то пошло не так, попробуй ещё раз'; }
+    catch(err) { $('aerr').textContent = AERR[err.code] || ('Что-то пошло не так: ' + (err.code || 'ошибка')); }
     $('ab').disabled = false; });
   auth.onAuthStateChanged(async u => {
     if (unsub) { unsub(); unsub = null; }
