@@ -65,10 +65,11 @@ const lum = h => { const n = parseInt(h.slice(1),16), c = [n>>16&255,n>>8&255,n&
 const okHex = h => /^#[0-9a-f]{6}$/i.test(h||'');
 let theme = { id:'soft' };
 try { const x = JSON.parse(store.get(KEY+':theme')||'null'); if (x && x.id) theme = x; } catch(e) {}
+function effSkin(x){ return x.skin !== undefined ? x.skin : ((THEMES[x.id]||{}).skin || ''); }
 function applyTheme(){
   const r = document.documentElement.style, th = theme.id==='custom' ? theme : (THEMES[theme.id]||THEMES.soft);
   ['--bg','--ink','--acc','--onacc','color-scheme'].forEach(v=>r.removeProperty(v));
-  document.documentElement.dataset.skin = th.skin || '';
+  const sk = effSkin(theme); document.documentElement.dataset.skin = sk; $('glow').checked = sk === 'neon';
   if (okHex(th.bg)) { const dark = lum(th.bg) < .3; r.setProperty('--bg', th.bg); r.setProperty('--ink', okHex(th.ink) ? th.ink : dark ? '#f3f0f4' : '#17151a'); r.setProperty('color-scheme', dark ? 'dark' : 'light'); }
   if (okHex(th.acc)) { r.setProperty('--acc', th.acc); r.setProperty('--onacc', lum(th.acc) > .45 ? '#111' : '#fff'); }
   $('cbg').value = okHex(th.bg) ? th.bg : (matchMedia('(prefers-color-scheme: dark)').matches ? '#121014' : '#ffffff');
@@ -78,16 +79,20 @@ function applyTheme(){
 function setTheme(x){ theme = x; store.set(KEY+':theme', JSON.stringify(x)); applyTheme(); if (uid) libDoc().set({ theme }, { merge:true }).catch(()=>{}); }
 $('fab').addEventListener('click', e => { e.stopPropagation(); const p = $('tpanel'); p.hidden = !p.hidden; $('fab').setAttribute('aria-expanded', !p.hidden); });
 document.addEventListener('click', e => {
-  if (!$('tpanel').hidden && !e.target.closest('#tpanel,#fab')) { $('tpanel').hidden = true; $('fab').setAttribute('aria-expanded', false); }
-  if (!$('menu').hidden && !e.target.closest('#menu,#me')) { $('menu').hidden = true; $('me').setAttribute('aria-expanded', false); }
-  if (!$('lmenu').hidden && !e.target.closest('#lmenu,#langb')) { $('lmenu').hidden = true; $('langb').setAttribute('aria-expanded', false); }
+  const inside = sel => e.composedPath().some(n => n.matches && n.matches(sel));
+  if (!$('tpanel').hidden && !inside('#tpanel,#fab')) { $('tpanel').hidden = true; $('fab').setAttribute('aria-expanded', false); }
+  if (!$('menu').hidden && !inside('#menu,#me')) { $('menu').hidden = true; $('me').setAttribute('aria-expanded', false); }
+  if (!$('lmenu').hidden && !inside('#lmenu,#langb')) { $('lmenu').hidden = true; $('langb').setAttribute('aria-expanded', false); }
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('tpanel').hidden = true; $('menu').hidden = true; $('lmenu').hidden = true; } });
 $('sw').addEventListener('click', e => { const b = e.target.closest('[data-th]'); if (b) setTheme({ id:b.dataset.th }); });
-const custom = () => setTheme({ id:'custom', bg:$('cbg').value, acc:$('cacc').value });
-$('cbg').addEventListener('change', custom); $('cacc').addEventListener('change', custom);
-$('cbg').addEventListener('input', () => { theme = { id:'custom', bg:$('cbg').value, acc:$('cacc').value }; applyTheme(); });
-$('cacc').addEventListener('input', () => { theme = { id:'custom', bg:$('cbg').value, acc:$('cacc').value }; applyTheme(); });
+const customOf = () => { const base = theme.id === 'custom' ? theme : (THEMES[theme.id] || {});
+  const ink = $('cbg').value.toLowerCase() === String(base.bg||'').toLowerCase() ? base.ink : undefined;
+  const x = { id:'custom', bg:$('cbg').value, acc:$('cacc').value, skin:effSkin(theme) }; if (ink) x.ink = ink; return x; };
+$('cbg').addEventListener('change', () => setTheme(customOf())); $('cacc').addEventListener('change', () => setTheme(customOf()));
+$('cbg').addEventListener('input', () => { theme = customOf(); applyTheme(); });
+$('cacc').addEventListener('input', () => { theme = customOf(); applyTheme(); });
+$('glow').addEventListener('change', e => { const sk = effSkin(theme); setTheme(Object.assign({}, theme, { skin: e.target.checked ? 'neon' : (sk === 'neon' ? '' : sk) })); });
 
 /* ================= книги: вид ================= */
 function cover(b){
