@@ -10,37 +10,37 @@
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-<div class="wrap bar">
-  <select class="lang" id="lang" aria-label="Language"></select>
-  <button class="me" id="me" type="button" hidden aria-haspopup="true" aria-expanded="false"></button>
-</div>
-<div class="menu" id="menu" hidden>
-  <button type="button" data-m="profile" data-i18n="m_profile"></button>
-  <button type="button" data-m="admin" id="madmin" hidden data-i18n="m_admin"></button>
-  <button type="button" data-m="logout" data-i18n="m_logout"></button>
-</div>
-
-<header class="hero">
-  <div class="wrap">
-    <div class="top">
-      <div>
-        <h1>TyunBooks</h1>
-        <p class="sub" data-i18n="tagline"></p>
+<header class="topbar">
+  <div class="wrap tb">
+    <a class="logo" href="#" id="logo">TyunBooks</a>
+    <form class="sform" id="sform" role="search">
+      <svg class="sico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" type="search" autocomplete="off" data-i18n-ph="search_ph">
+      <button class="btn" type="submit" data-i18n="search_btn"></button>
+    </form>
+    <div class="tbr">
+      <button class="lbtn" id="langb" type="button" aria-haspopup="true" aria-expanded="false"></button>
+      <div class="menu lmenu" id="lmenu" hidden></div>
+      <button class="me" id="me" type="button" hidden aria-haspopup="true" aria-expanded="false"></button>
+      <div class="menu" id="menu" hidden>
+        <button type="button" data-m="profile" data-i18n="m_profile"></button>
+        <button type="button" data-m="admin" id="madmin" hidden data-i18n="m_admin"></button>
+        <button type="button" data-m="logout" data-i18n="m_logout"></button>
       </div>
+    </div>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="wrap hgrid">
+    <div class="intro">
+      <h1 id="hello">TyunBooks</h1>
+      <p class="sub" data-i18n="tagline"></p>
       <div class="stats" id="stats"></div>
     </div>
     <div class="now"><h2 id="nowt"></h2><div class="shelf" id="shelf"></div></div>
   </div>
-</header>
-
-<div class="search">
-  <div class="wrap">
-    <form class="sform" id="sform">
-      <input id="q" type="search" autocomplete="off" data-i18n-ph="search_ph">
-      <button class="btn" type="submit" data-i18n="search_btn"></button>
-    </form>
-  </div>
-</div>
+</section>
 
 <main class="wrap">
   <section class="band" id="results" hidden>

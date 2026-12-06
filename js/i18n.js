@@ -1,7 +1,7 @@
 /* Переводы TyunBooks: ru, uk, en, ky */
 window.I18N = {
 ru: {
-  _name:'Русский', _html:'ru', _locale:'ru-RU',
+  _name:'Русский', hello:'Привет, {n}', _html:'ru', _locale:'ru-RU',
   tagline:'Прочитанные, любимые и те, что ждут своей очереди',
   now_reading:'Читаю сейчас', recent_read:'Недавно прочитанные',
   shelf_empty:'Здесь появятся книги, которые ты читаешь. Найди первую через поиск ↓',
@@ -51,7 +51,7 @@ ru: {
   ad_stats:'прочитано {r} · читает {c} · в планах {w}'
 },
 uk: {
-  _name:'Українська', _html:'uk', _locale:'uk-UA',
+  _name:'Українська', hello:'Привіт, {n}', _html:'uk', _locale:'uk-UA',
   tagline:'Прочитані, улюблені й ті, що чекають своєї черги',
   now_reading:'Читаю зараз', recent_read:'Нещодавно прочитані',
   shelf_empty:'Тут з’являться книжки, які ти читаєш. Знайди першу через пошук ↓',
@@ -101,7 +101,7 @@ uk: {
   ad_stats:'прочитано {r} · читає {c} · у планах {w}'
 },
 en: {
-  _name:'English', _html:'en', _locale:'en-GB',
+  _name:'English', hello:'Hi, {n}', _html:'en', _locale:'en-GB',
   tagline:'Books you’ve read, loved, and the ones still waiting',
   now_reading:'Reading now', recent_read:'Recently read',
   shelf_empty:'Books you’re reading will show up here. Find your first one below ↓',
@@ -151,7 +151,7 @@ en: {
   ad_stats:'read {r} · reading {c} · planned {w}'
 },
 ky: {
-  _name:'Кыргызча', _html:'ky', _locale:'ky-KG',
+  _name:'Кыргызча', hello:'Салам, {n}', _html:'ky', _locale:'ky-KG',
   tagline:'Окулган, сүйүктүү жана кезегин күткөн китептер',
   now_reading:'Азыр окуп жатам', recent_read:'Жакында окулгандар',
   shelf_empty:'Бул жерде сен окуп жаткан китептер чыгат. Биринчисин төмөндөгү издөөдөн тап ↓',

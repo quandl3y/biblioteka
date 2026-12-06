@@ -32,7 +32,9 @@ function applyStatic(){
   document.querySelectorAll('[data-i18n-ph]').forEach(e => { e.placeholder = t(e.dataset.i18nPh); e.setAttribute('aria-label', t(e.dataset.i18nPh)); });
   $('fab').setAttribute('aria-label', t('theme'));
   const opts = Object.keys(L).map(k => `<option value="${k}"${k===lang?' selected':''}>${k.toUpperCase()} · ${esc(L[k]._name)}</option>`).join('');
-  $('lang').innerHTML = opts; $('alang').innerHTML = opts;
+  $('alang').innerHTML = opts;
+  $('langb').textContent = lang.toUpperCase(); $('langb').setAttribute('aria-label', L[lang]._name);
+  $('lmenu').innerHTML = Object.keys(L).map(k => `<button type="button" data-l="${k}" aria-current="${k===lang}">${esc(L[k]._name)}</button>`).join('');
 }
 function setLang(l){
   if (!L[l]) return; lang = l; store.set(KEY+':lang', l);
@@ -41,7 +43,9 @@ function setLang(l){
   if (!$('auth').hidden) renderAuth(true);
   if (lastResults.length) renderResults();
 }
-$('lang').addEventListener('change', e => setLang(e.target.value));
+$('langb').addEventListener('click', e => { e.stopPropagation(); $('menu').hidden = true; const m = $('lmenu'); m.hidden = !m.hidden; $('langb').setAttribute('aria-expanded', !m.hidden); });
+$('lmenu').addEventListener('click', e => { const b = e.target.closest('[data-l]'); if (!b) return; $('lmenu').hidden = true; setLang(b.dataset.l); });
+$('logo').addEventListener('click', e => { e.preventDefault(); window.scrollTo({ top:0, behavior:'smooth' }); });
 $('alang').addEventListener('change', e => setLang(e.target.value));
 
 function toast(msg){ const el = $('toast'); el.textContent = msg; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(()=>el.classList.remove('show'), 2600); }
@@ -76,8 +80,9 @@ $('fab').addEventListener('click', e => { e.stopPropagation(); const p = $('tpan
 document.addEventListener('click', e => {
   if (!$('tpanel').hidden && !e.target.closest('#tpanel,#fab')) { $('tpanel').hidden = true; $('fab').setAttribute('aria-expanded', false); }
   if (!$('menu').hidden && !e.target.closest('#menu,#me')) { $('menu').hidden = true; $('me').setAttribute('aria-expanded', false); }
+  if (!$('lmenu').hidden && !e.target.closest('#lmenu,#langb')) { $('lmenu').hidden = true; $('langb').setAttribute('aria-expanded', false); }
 });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('tpanel').hidden = true; $('menu').hidden = true; } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('tpanel').hidden = true; $('menu').hidden = true; $('lmenu').hidden = true; } });
 $('sw').addEventListener('click', e => { const b = e.target.closest('[data-th]'); if (b) setTheme({ id:b.dataset.th }); });
 const custom = () => setTheme({ id:'custom', bg:$('cbg').value, acc:$('cacc').value });
 $('cbg').addEventListener('change', custom); $('cacc').addEventListener('change', custom);
@@ -285,11 +290,12 @@ const okAva = s => typeof s === 'string' && /^data:image\/(jpeg|png|webp);base64
 function ava(p, cls){ const n = (p && p.nick || '?')[0].toUpperCase();
   return `<span class="ava ${cls||''}">${p && okAva(p.avatar) ? `<img src="${esc(p.avatar)}" alt="">` : esc(n)}</span>`; }
 function renderMe(){
-  const b = $('me'); if (!uid || !me) { b.hidden = true; return; }
+  const b = $('me'); $('hello').textContent = uid && me ? t('hello', { n:me.nick }) : 'TyunBooks';
+  if (!uid || !me) { b.hidden = true; return; }
   b.hidden = false; b.innerHTML = ava(me) + `<span class="nk">@${esc(me.nick)}</span>`; b.setAttribute('aria-label', t('m_profile'));
   $('madmin').hidden = me.role !== 'admin';
 }
-$('me').addEventListener('click', e => { e.stopPropagation(); const m = $('menu'); m.hidden = !m.hidden; $('me').setAttribute('aria-expanded', !m.hidden); });
+$('me').addEventListener('click', e => { e.stopPropagation(); $('lmenu').hidden = true; const m = $('menu'); m.hidden = !m.hidden; $('me').setAttribute('aria-expanded', !m.hidden); });
 $('menu').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; $('menu').hidden = true;
   if (b.dataset.m === 'profile') openProfile(me.nick);
   if (b.dataset.m === 'admin') openAdmin();
