@@ -331,10 +331,10 @@ function openBook(b){
     ${inLib?`<button class="btn ghost" type="button" data-a="del">${esc(t('remove'))}</button>`:''}</div>
     <button class="btn" type="button" data-a="save">${esc(t(inLib?'save':'add_to_shelf'))}</button></div></div>`;
   drawRate(); dlg.dataset.kind = 'book'; if (!dlg.open) dlg.showModal();
-  serEdit = false; autoSer = null; serState = 'idle'; renderSeries(); loadSeries();
+  serEdit = false; serMore = false; autoSer = null; serState = 'idle'; renderSeries(); loadSeries();
 }
 /* ---------- серия в окне книги ---------- */
-let autoSer = null, serEdit = false, serState = 'idle', partRows = [];
+let autoSer = null, serEdit = false, serState = 'idle', partRows = [], serMore = false;
 function libMatch(p, sid){
   return books().find(b => b.id === 'w_' + p.q || b.wd === p.q || (b.series && sid && b.series.id === sid && p.n != null && String(b.series.n) === String(p.n)) || norm(b.title) === norm(p.title));
 }
@@ -358,9 +358,13 @@ function renderSeries(){
     body = `<div class="sered"><input id="sname" list="snames" placeholder="${esc(t('series_name'))}" value="${esc(s && s.name || '')}"><datalist id="snames">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
       <input id="snum" inputmode="decimal" placeholder="${esc(t('series_num'))}" value="${esc(s && s.n || '')}"><button type="button" class="btn" data-a="sok">OK</button></div>`; }
   if (serState === 'loading' && !rows.length) body += `<p class="note"><span class="spin"></span>${esc(t('series_loading'))}</p>`;
-  if (rows.length) body += `<div class="parts">` + rows.map((r,i) => `<button type="button" class="part" data-pi="${i}" ${isCur(r)?'aria-current="true"':''}>
+  const numbered = rows.filter(r => r.n), extra = rows.filter(r => !r.n);
+  const shown = numbered.length && !serMore ? numbered.concat(extra.filter(r => isCur(r) || r.lib)) : rows;
+  const hidden = rows.length - shown.length;
+  if (rows.length) body += `<div class="parts">` + rows.map((r,i) => !shown.includes(r) ? '' : `<button type="button" class="part" data-pi="${i}" ${isCur(r)?'aria-current="true"':''}>
       <span class="pn">${esc(r.n || '·')}</span><span class="pt">${esc(r.title)}</span>
       <span class="ps">${r.lib ? (r.lib.rating ? `<span class="stars">${starStr(r.lib.rating)}</span>` : `<span class="pill ${r.lib.status==='read'?'read':''}">${esc(t('sh_'+r.lib.status))}</span>`) : ''}</span></button>`).join('') + `</div>`;
+  if (hidden > 0) body += `<button type="button" class="lk" data-a="smore">${esc(t('series_more',{ n:hidden }))}</button><br>`;
   if (s && s.name) body += `<button type="button" class="lk" data-a="sfind">${esc(t('series_find'))}</button>`;
   else if (serState === 'none' && !serEdit) body += `<p class="note">${esc(t('series_none'))}</p>`;
   box.innerHTML = head + body;
@@ -401,6 +405,7 @@ dlg.addEventListener('click', e => {
     const sid = (autoSer && autoSer.id) || (cur.series && cur.series.id) || '', sname = (autoSer && autoSer.name) || (cur.series && cur.series.name) || '';
     const nb = { id:'w_' + r.q, wd:r.q, title:r.title, authors:cur.authors || '', year:'', pages:'', cover:'', desc:'', cats:'', series:{ id:sid, name:sname, n:r.n || '' } };
     const keep = autoSer; openBook(nb); cur._touched = false; if (keep) { autoSer = keep; serState = 'found'; renderSeries(); } enrich(nb); return; }
+  if (b.dataset.a === 'smore') { serMore = true; renderSeries(); return; }
   if (b.dataset.a === 'sedit') { serEdit = true; renderSeries(); $('sname').focus(); return; }
   if (b.dataset.a === 'sok') { const nm = $('sname').value.trim(), n = $('snum').value.trim();
     cur.series = nm ? { id:(cur.series && cur.series.name === nm && cur.series.id) || '', name:nm, n } : null; if (!cur.series) delete cur.series;
