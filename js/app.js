@@ -181,8 +181,8 @@ function gMap(it){
   const g = guessSeries(b.title); if (g) b.series = g;
   return b;
 }
-async function searchGoogle(q){
-  const u = 'https://www.googleapis.com/books/v1/volumes?maxResults=30&printType=books&q=' + encodeURIComponent(q) + GKEY();
+async function searchGoogle(q, start){
+  const u = 'https://www.googleapis.com/books/v1/volumes?maxResults=40&printType=books&startIndex=' + (start||0) + '&q=' + encodeURIComponent(q) + GKEY();
   const j = await getJSON(u).catch(() => getJSON(u + '&country=US'));
   return (j.items||[]).map(gMap).filter(b => b.title);
 }
@@ -241,20 +241,45 @@ async function findSeries(b){
   serMem[key] = v; store.set(KEY+':'+key, JSON.stringify({ at:Date.now(), v }));
   return v;
 }
-let lastQ = '', searchNo = 0;
+let lastQ = '', searchNo = 0, gNext = 0, moreBusy = false;
+const TR = {а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ж:'zh',з:'z',и:'i',й:'i',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'h',ц:'ts',ч:'ch',ш:'sh',щ:'sh',ы:'y',э:'e',ю:'yu',я:'ya',і:'i',ї:'i',є:'e',ґ:'g',ү:'u',ө:'o',ң:'n'};
+const latin = x => norm(x).normalize('NFD').replace(/[̀-ͯ︠-︯]/g,'').replace(/[а-яіїєґүөң]/g, c => TR[c] ?? '').replace(/[^a-z ]/g,'');
+const titleKey = x => norm(String(x||'').replace(/\s*[.:;]\s*(\[.*|[a-zа-яё].*)$/,''));
+const authorKey = x => { const w = latin((String(x||'').split(',')[0])).split(' ').filter(Boolean); return (w.pop() || '').slice(0,3); };
+function mergeResults(list, q){
+  const nq = norm(q), words = nq.split(' ').filter(Boolean);
+  const cyr = /[а-яёіїєґүңө]/i;
+  const score = b => { const nt = norm(b.title), all = nt + ' ' + norm(b.authors) + ' ' + norm(b.series && b.series.name);
+    return (nt === nq || titleKey(b.title) === nq ? 6 : nt.startsWith(nq) ? 4 : nt.includes(nq) ? 3 : all.includes(nq) ? 2 : words.length && words.every(w => all.includes(w)) ? 1 : 0)
+      + (b.cover ? .5 : 0) + (b.authors ? .2 : 0) + (cyr.test(b.title) === cyr.test(q) ? .3 : 0) + (cyr.test(b.authors||'') === cyr.test(b.title) ? .1 : 0); };
+  const sorted = list.map((b,i) => [b, score(b), i]).sort((a,b) => b[1] - a[1] || a[2] - b[2]).map(x => x[0]);
+  const seen = new Map();
+  return sorted.filter(b => { const tk = titleKey(b.title), ak = authorKey(b.authors);
+    const got = seen.get(tk) || new Set();
+    if (got.size && (!ak || got.has(ak))) return false;
+    got.add(ak); seen.set(tk, got); return true; });
+}
 async function doSearch(q){
   const my = ++searchNo;
-  lastQ = q; $('results').hidden = false; $('rtitle').textContent = t('searching', { q });
+  lastQ = q; gNext = 40; $('results').hidden = false; $('rtitle').textContent = t('searching', { q });
   $('rbody').innerHTML = `<p class="note"><span class="spin"></span>${esc(t('browsing'))}</p>`;
   $('results').scrollIntoView({ behavior:'smooth', block:'start' });
-  const [g, o] = await Promise.all([searchGoogle(q).catch(() => []), searchOL(q).catch(() => [])]);
-  let list = g.concat(o);
-  if (list.length < 8) list = list.concat(await searchWiki(q).catch(() => []));
+  const none = () => [];
+  const [g, gt, o, w] = await Promise.all([searchGoogle(q).catch(none), searchGoogle('intitle:' + q).catch(none),
+    searchOL(q).catch(none), searchWiki(q).catch(none)]);
   if (my !== searchNo) return;
-  const nq = norm(q), seen = new Set();
-  list = list.filter(b => { const k = norm(b.title) + '|' + norm((b.authors||'').split(',')[0]); if (seen.has(k)) return false; seen.add(k); return true; });
-  const score = b => { const nt = norm(b.title); return nt === nq ? 3 : nt.startsWith(nq) ? 2 : (nt + ' ' + norm(b.authors)).includes(nq) ? 1 : 0; };
-  lastResults = list.map((b,i) => [b, score(b), i]).sort((a,b) => b[1] - a[1] || a[2] - b[2]).map(x => x[0]);
+  lastResults = mergeResults(gt.concat(g, o, w), q);
+  renderResults();
+}
+async function loadMore(){
+  if (moreBusy) return; moreBusy = true; const my = searchNo, btn = $('rmore');
+  if (btn) btn.innerHTML = `<span class="spin"></span>`;
+  const g = await searchGoogle(lastQ, gNext).catch(() => []); moreBusy = false;
+  if (my !== searchNo) return;
+  gNext += 40; const before = lastResults.length, ids = new Set(lastResults.map(b => b.id));
+  const merged = mergeResults(lastResults.concat(g.filter(b => !ids.has(b.id))), lastQ);
+  const add = merged.filter(b => !lastResults.includes(b));
+  lastResults = lastResults.concat(add); if (!add.length) gNext = -1;
   renderResults();
 }
 function renderResults(){
@@ -263,11 +288,12 @@ function renderResults(){
   $('rbody').innerHTML = '<div class="grid res">' + lastResults.map((b,i) => { const mine = db.books[b.id];
     return `<div class="card"><button type="button" class="card" data-ri="${i}" style="width:100%">${cover(b)}<h3>${esc(b.title)}</h3><p>${esc(b.authors||t('unknown_author'))}${b.year?' · '+esc(b.year):''}</p></button>
       <div class="acts">${ST.slice(0,3).map(s=>`<button type="button" data-ri="${i}" data-st="${s}" class="${mine&&mine.status===s?'on':''}">${esc(t('sh_'+s))}</button>`).join('')}</div></div>`;
-  }).join('') + '</div>';
+  }).join('') + '</div>' + (gNext > 0 ? `<div style="text-align:center;margin-top:18px"><button type="button" class="btn ghost" id="rmore">${esc(t('more'))}</button></div>` : '');
 }
 $('sform').addEventListener('submit', e => { e.preventDefault(); const q = $('q').value.trim(); if (q) doSearch(q); });
 $('rclose').addEventListener('click', () => { $('results').hidden = true; });
 $('rbody').addEventListener('click', e => {
+  if (e.target.closest('#rmore')) { loadMore(); return; }
   const b = e.target.closest('[data-ri]'); if (!b) return; const src = lastResults[+b.dataset.ri];
   if (b.dataset.st) { setStatus(src, b.dataset.st); renderResults(); } else openBook(db.books[src.id] || src);
 });
