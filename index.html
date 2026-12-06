@@ -59,6 +59,7 @@
         <option value="finished" data-i18n="sort_finished"></option>
         <option value="title" data-i18n="sort_title"></option>
         <option value="author" data-i18n="sort_author"></option>
+        <option value="series" data-i18n="sort_series"></option>
       </select>
     </div>
     <div id="mine"></div>
@@ -92,7 +93,9 @@
 
 <script>
 /* Публичные ключи веб-приложения Firebase */
-window.FIREBASE_CONFIG = {
+/* Ключ Google Books (необязательно): даёт больше результатов поиска */
+  window.BOOKS_API_KEY = '';
+  window.FIREBASE_CONFIG = {
   apiKey: "AIzaSyCJAYOygchOIMnE71gvxM4sMC19SoR7pAg",
   authDomain: "biblioteka-77b63.firebaseapp.com",
   projectId: "biblioteka-77b63",

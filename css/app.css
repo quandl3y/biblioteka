@@ -240,3 +240,18 @@ body{padding-bottom:96px}
 /* место для свечения внутри прокручиваемых рядов */
 .tabs{padding:14px 16px;margin:-14px -16px -10px}
 .shelf{padding:16px 16px 18px;margin:-16px -16px -18px}
+/* серии */
+.card .sr{font-size:12px;color:var(--acc);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ser{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.serh{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.serh b{font-size:15px}.serh span{color:var(--mute);font-size:14px}
+.sered{display:flex;gap:8px;margin:10px 0;flex-wrap:wrap}
+.sered input{flex:1 1 160px;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font:inherit}
+.sered #snum{flex:0 0 90px}
+.parts{display:flex;flex-direction:column;gap:4px;margin:10px 0 4px;max-height:260px;overflow:auto}
+.part{display:flex;align-items:center;gap:10px;text-align:left;background:var(--soft);border:1px solid transparent;border-radius:12px;padding:8px 12px;color:var(--ink);font:inherit;font-size:14px;cursor:pointer}
+.part:hover{border-color:var(--acc)}
+.part[aria-current=true]{border-color:var(--acc);background:var(--acc2)}
+.part .pn{flex:0 0 26px;font-weight:700;color:var(--acc)}
+.part .pt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.part .ps .pill{align-self:center}

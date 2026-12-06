@@ -132,12 +132,13 @@ function renderMine(){
   let list = books().filter(b => tab==='all' || (tab==='fav' ? b.fav : b.status===tab));
   if (f) list = list.filter(b => (b.title+' '+b.authors).toLowerCase().includes(f));
   const cmp = { added:(a,b)=>b.added-a.added, rating:(a,b)=>(b.rating||0)-(a.rating||0), finished:(a,b)=>(b.finished||'').localeCompare(a.finished||''),
-    title:(a,b)=>a.title.localeCompare(b.title), author:(a,b)=>(a.authors||'').localeCompare(b.authors||'') }[so];
+    title:(a,b)=>a.title.localeCompare(b.title), author:(a,b)=>(a.authors||'').localeCompare(b.authors||''),
+    series:(a,b)=>(!a.series)-(!b.series) || norm(a.series&&a.series.name).localeCompare(norm(b.series&&b.series.name)) || (parseFloat(a.series&&a.series.n)||0)-(parseFloat(b.series&&b.series.n)||0) }[so];
   list.sort(cmp);
   if (!list.length) { $('mine').innerHTML = `<div class="empty">${esc(t(books().length ? 'empty_tab' : 'empty_lib'))}</div>`; return; }
   $('mine').innerHTML = '<div class="grid">' + list.map(b => `<button type="button" class="card" data-id="${esc(b.id)}">
     <span style="position:relative;display:block">${cover(b)}${b.fav?'<span class="heart">♥</span>':''}</span>
-    <h3>${esc(b.title)}</h3><p>${esc(b.authors||t('unknown_author'))}</p>${b.rating?`<span class="stars">${starStr(b.rating)}</span>`:tab==='all'&&ST.includes(b.status)?`<span class="pill ${b.status==='read'?'read':''}">${esc(t('sh_'+b.status))}</span>`:''}</button>`).join('') + '</div>';
+    <h3>${esc(b.title)}</h3><p>${esc(b.authors||t('unknown_author'))}</p>${b.series&&b.series.name?`<p class="sr">${esc(t('in_series',{ s:b.series.name, n:b.series.n||'?' }))}</p>`:''}${b.rating?`<span class="stars">${starStr(b.rating)}</span>`:tab==='all'&&ST.includes(b.status)?`<span class="pill ${b.status==='read'?'read':''}">${esc(t('sh_'+b.status))}</span>`:''}</button>`).join('') + '</div>';
 }
 function renderFoot(){ $('acct').textContent = uid && me ? t('backup_cloud', { n: me.nick }) : cloud ? '' : t('backup_local'); }
 function renderAll(){ renderTop(); renderTabs(); renderMine(); renderFoot(); }
@@ -152,7 +153,7 @@ $('shelf').addEventListener('click', e => { const b = e.target.closest('[data-id
 const libDoc = () => fs.collection('libraries').doc(uid);
 const cache = () => store.set(uid ? KEY+':'+uid : KEY, JSON.stringify(db));
 const fail = () => toast(t('t_savefail'));
-const clean = b => { const o = {}; for (const k of ['id','title','authors','year','pages','cover','desc','cats','status','rating','fav','added','started','finished','note']) if (b[k] !== undefined) o[k] = b[k]; o.desc = String(o.desc||'').slice(0,1500); return o; };
+const clean = b => { const o = {}; for (const k of ['id','wd','title','authors','year','pages','cover','desc','cats','status','rating','fav','added','started','finished','note','series']) if (b[k] !== undefined) o[k] = b[k]; o.desc = String(o.desc||'').slice(0,1500); return o; };
 function putBook(b){ db.books[b.id] = b; cache(); if (uid) libDoc().collection('books').doc(b.id).set(clean(b)).catch(fail); syncStats(); }
 function dropBook(id){ delete db.books[id]; cache(); if (uid) libDoc().collection('books').doc(id).delete().catch(fail); syncStats(); }
 let statsTimer = null, statsBusy = false;
@@ -164,31 +165,95 @@ function syncStats(){
   }, 1500);
 }
 
-/* ================= поиск ================= */
+/* ================= источники книг ================= */
+async function getJSON(url, ms){
+  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), ms || 9000);
+  try { const r = await fetch(url, { signal:ctl.signal }); if (!r.ok) throw new Error(String(r.status)); return await r.json(); } finally { clearTimeout(tm); }
+}
+const norm = x => String(x||'').toLowerCase().replace(/ё/g,'е').replace(/[«»"'“”„.,:;!?()\[\]–—\-_/]+/g,' ').replace(/\s+/g,' ').trim();
+const GKEY = () => window.BOOKS_API_KEY ? '&key=' + encodeURIComponent(window.BOOKS_API_KEY) : '';
+function gMap(it){
+  const v = it.volumeInfo || {};
+  let img = (v.imageLinks && (v.imageLinks.thumbnail || v.imageLinks.smallThumbnail)) || '';
+  img = img.replace(/^http:/,'https:').replace('&edge=curl','');
+  const b = { id:'g_'+it.id, title:v.title + (v.subtitle && v.subtitle.length < 40 ? '. '+v.subtitle : ''), authors:(v.authors||[]).join(', '),
+    year:(v.publishedDate||'').slice(0,4), pages:v.pageCount||'', cover:img, desc:(v.description||'').replace(/<[^>]*>/g,' ').slice(0,2500), cats:(v.categories||[]).join(', ') };
+  const g = guessSeries(b.title); if (g) b.series = g;
+  return b;
+}
 async function searchGoogle(q){
-  const r = await fetch('https://www.googleapis.com/books/v1/volumes?maxResults=30&printType=books&q=' + encodeURIComponent(q)); if (!r.ok) throw new Error('g'+r.status);
-  const j = await r.json();
-  return (j.items||[]).map(it => { const v = it.volumeInfo || {};
-    let img = (v.imageLinks && (v.imageLinks.thumbnail || v.imageLinks.smallThumbnail)) || '';
-    img = img.replace(/^http:/,'https:').replace('&edge=curl','');
-    return { id:'g_'+it.id, title:v.title + (v.subtitle && v.subtitle.length < 40 ? '. '+v.subtitle : ''), authors:(v.authors||[]).join(', '),
-      year:(v.publishedDate||'').slice(0,4), pages:v.pageCount||'', cover:img, desc:(v.description||'').replace(/<[^>]*>/g,' ').slice(0,2500), cats:(v.categories||[]).join(', ') };
-  }).filter(b => b.title);
+  const j = await getJSON('https://www.googleapis.com/books/v1/volumes?maxResults=30&printType=books&q=' + encodeURIComponent(q) + GKEY());
+  return (j.items||[]).map(gMap).filter(b => b.title);
 }
 async function searchOL(q){
-  const r = await fetch('https://openlibrary.org/search.json?limit=30&fields=key,title,author_name,first_publish_year,cover_i,number_of_pages_median,subject&q=' + encodeURIComponent(q)); if (!r.ok) throw new Error('o'+r.status);
-  const j = await r.json();
+  const j = await getJSON('https://openlibrary.org/search.json?limit=30&fields=key,title,author_name,first_publish_year,cover_i,number_of_pages_median,subject&q=' + encodeURIComponent(q));
   return (j.docs||[]).map(d => ({ id:'o_'+String(d.key).split('/').pop(), title:d.title, authors:(d.author_name||[]).slice(0,3).join(', '),
     year:d.first_publish_year||'', pages:d.number_of_pages_median||'', cover:d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg` : '', desc:'', cats:(d.subject||[]).slice(0,3).join(', ') }));
 }
-let lastQ = '';
+/* Wikidata: книги, которых нет в других базах, и серии */
+const LIT = new Set(['Q7725634','Q47461344','Q571','Q8261','Q49084','Q725377','Q1004']);
+const wdLang = () => lang === 'ky' ? 'ru' : lang;
+const wd = p => getJSON('https://www.wikidata.org/w/api.php?format=json&origin=*&' + new URLSearchParams(p), 10000);
+const wLabel = e => { const l = (e && e.labels) || {}; return (l[wdLang()] || l.ru || l.en || Object.values(l)[0] || {}).value || ''; };
+const claimIds = (e, p) => (((e && e.claims) || {})[p] || []).map(c => c.mainsnak && c.mainsnak.datavalue && c.mainsnak.datavalue.value && c.mainsnak.datavalue.value.id).filter(Boolean);
+const isLit = e => { const ty = claimIds(e,'P31'); return !ty.length || ty.some(x => LIT.has(x)); };
+async function searchWiki(q){
+  const s = await wd({ action:'wbsearchentities', search:q, language:wdLang(), uselang:wdLang(), type:'item', limit:20 });
+  const ids = (s.search||[]).map(x => x.id); if (!ids.length) return [];
+  const en = (await wd({ action:'wbgetentities', ids:ids.join('|'), props:'labels|claims', languages:wdLang()+'|ru|en' })).entities || {};
+  const items = ids.map(id => en[id]).filter(e => e && claimIds(e,'P31').some(x => LIT.has(x)));
+  const aids = [...new Set(items.flatMap(e => claimIds(e,'P50')))].slice(0,50);
+  const an = aids.length ? ((await wd({ action:'wbgetentities', ids:aids.join('|'), props:'labels', languages:wdLang()+'|ru|en' })).entities || {}) : {};
+  return items.map(e => { const d = ((e.claims.P577||[])[0]||{}).mainsnak, y = d && d.datavalue ? String(d.datavalue.value.time).slice(1,5) : '';
+    return { id:'w_'+e.id, wd:e.id, title:wLabel(e), authors:claimIds(e,'P50').map(a => wLabel(an[a])).filter(Boolean).join(', '), year:y, pages:'', cover:'', desc:'', cats:'' };
+  }).filter(b => b.title);
+}
+function guessSeries(title){
+  const t0 = String(title||'');
+  let m = t0.match(/^(.+?)[.,:]?\s+(?:книга|кн\.|том|часть|book|vol\.?|volume|part)\s*(\d+(?:\.\d+)?)/i); if (m) return { name:m[1].trim(), n:m[2] };
+  m = t0.match(/\(([^()#]+?),?\s*#(\d+(?:\.\d+)?)\)/); if (m) return { name:m[1].trim(), n:m[2] };
+  return null;
+}
+const serMem = {};
+async function findSeries(b){
+  const key = 'ser:' + (b.wd || norm(b.title)) + ':' + wdLang();
+  if (key in serMem) return serMem[key];
+  try { const c = JSON.parse(store.get(KEY+':'+key) || 'null'); if (c && Date.now() - c.at < 30*864e5) return serMem[key] = c.v; } catch(e) {}
+  let ids = b.wd ? [b.wd] : [];
+  if (!ids.length) { const s = await wd({ action:'wbsearchentities', search:String(b.title).slice(0,120), language:wdLang(), uselang:wdLang(), type:'item', limit:7 }); ids = (s.search||[]).map(x => x.id); }
+  let v = null;
+  if (ids.length) {
+    const en = (await wd({ action:'wbgetentities', ids:ids.join('|'), props:'claims' })).entities || {};
+    let sid = null, self = null;
+    for (const id of ids) { const e = en[id]; const sr = claimIds(e,'P179')[0]; if (sr && isLit(e)) { sid = sr; self = id; break; } }
+    if (sid) {
+      const r = await wd({ action:'query', list:'search', srsearch:'haswbstatement:P179=' + sid, srlimit:50, srnamespace:0 });
+      const qids = ((r.query && r.query.search) || []).map(x => x.title).filter(x => /^Q\d+$/.test(x)).slice(0,49);
+      const pe = (await wd({ action:'wbgetentities', ids:[sid].concat(qids).join('|'), props:'labels|claims', languages:wdLang()+'|ru|en' })).entities || {};
+      const parts = qids.map(q => pe[q]).filter(e => e && isLit(e)).map(e => { let n = null;
+        for (const st of (e.claims.P179||[])) if (st.mainsnak.datavalue && st.mainsnak.datavalue.value.id === sid) for (const qq of ((st.qualifiers||{}).P1545||[])) if (qq.datavalue) n = String(qq.datavalue.value);
+        return { q:e.id, n, title:wLabel(e) }; }).filter(x => x.title);
+      parts.sort((a,b) => (a.n == null) - (b.n == null) || (parseFloat(a.n)||0) - (parseFloat(b.n)||0) || a.title.localeCompare(b.title));
+      if (parts.length > 1) v = { id:sid, name:wLabel(pe[sid]) || '', self, parts };
+    }
+  }
+  serMem[key] = v; store.set(KEY+':'+key, JSON.stringify({ at:Date.now(), v }));
+  return v;
+}
+let lastQ = '', searchNo = 0;
 async function doSearch(q){
+  const my = ++searchNo;
   lastQ = q; $('results').hidden = false; $('rtitle').textContent = t('searching', { q });
   $('rbody').innerHTML = `<p class="note"><span class="spin"></span>${esc(t('browsing'))}</p>`;
-  let list = []; try { list = await searchGoogle(q); } catch(e) {}
-  if (list.length < 3) { try { list = list.concat(await searchOL(q)); } catch(e) {} }
-  const seen = new Set();
-  lastResults = list.filter(b => { const k = (b.title+'|'+b.authors).toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
+  $('results').scrollIntoView({ behavior:'smooth', block:'start' });
+  const [g, o] = await Promise.all([searchGoogle(q).catch(() => []), searchOL(q).catch(() => [])]);
+  let list = g.concat(o);
+  if (list.length < 8) list = list.concat(await searchWiki(q).catch(() => []));
+  if (my !== searchNo) return;
+  const nq = norm(q), seen = new Set();
+  list = list.filter(b => { const k = norm(b.title) + '|' + norm((b.authors||'').split(',')[0]); if (seen.has(k)) return false; seen.add(k); return true; });
+  const score = b => { const nt = norm(b.title); return nt === nq ? 3 : nt.startsWith(nq) ? 2 : (nt + ' ' + norm(b.authors)).includes(nq) ? 1 : 0; };
+  lastResults = list.map((b,i) => [b, score(b), i]).sort((a,b) => b[1] - a[1] || a[2] - b[2]).map(x => x[0]);
   renderResults();
 }
 function renderResults(){
@@ -232,12 +297,69 @@ function openBook(b){
     <div class="two"><label class="f">${esc(t('started'))}<input type="date" id="fs" value="${esc(cur.started||'')}"></label>
     <label class="f">${esc(t('finished'))}<input type="date" id="ff" value="${esc(cur.finished||'')}"></label></div>
     <label class="f">${esc(t('notes'))}<textarea id="fn" rows="3" placeholder="${esc(t('notes_ph'))}">${esc(cur.note||'')}</textarea></label>
+    <div class="ser" id="ser"></div>
   </div></div>
   <div class="dfoot"><div style="display:flex;gap:8px;flex-wrap:wrap">
     <button class="btn ghost" type="button" data-a="fav">${esc(t(cur.fav?'fav_on':'fav_off'))}</button>
     ${inLib?`<button class="btn ghost" type="button" data-a="del">${esc(t('remove'))}</button>`:''}</div>
     <button class="btn" type="button" data-a="save">${esc(t(inLib?'save':'add_to_shelf'))}</button></div></div>`;
   drawRate(); dlg.dataset.kind = 'book'; if (!dlg.open) dlg.showModal();
+  serEdit = false; autoSer = null; serState = 'idle'; renderSeries(); loadSeries();
+}
+/* ---------- серия в окне книги ---------- */
+let autoSer = null, serEdit = false, serState = 'idle', partRows = [];
+function libMatch(p, sid){
+  return books().find(b => b.id === 'w_' + p.q || b.wd === p.q || (b.series && sid && b.series.id === sid && p.n != null && String(b.series.n) === String(p.n)) || norm(b.title) === norm(p.title));
+}
+function renderSeries(){
+  const box = $('ser'); if (!box) return;
+  const s = cur.series;
+  let rows = [];
+  if (autoSer) rows = autoSer.parts.map(p => ({ n:p.n, title:p.title, q:p.q, lib:libMatch(p, autoSer.id) }));
+  if (s && s.name) { const nm = norm(s.name);
+    books().filter(b => b.series && ((s.id && b.series.id === s.id) || norm(b.series.name) === nm)).forEach(b => {
+      if (!rows.some(r => r.lib && r.lib.id === b.id)) rows.push({ n:b.series.n, title:b.title, lib:b }); });
+    rows.sort((a,b) => (a.n == null) - (b.n == null) || (parseFloat(a.n)||0) - (parseFloat(b.n)||0)); }
+  partRows = rows;
+  const isCur = r => (r.lib && r.lib.id === cur.id) || (r.q && (cur.wd === r.q || cur.id === 'w_' + r.q)) || norm(r.title) === norm(cur.title);
+  let head = `<div class="serh"><b>${esc(t('series'))}</b>`;
+  if (s && s.name && !serEdit) head += `<span>${esc(s.name)}${s.n?' · '+esc(t('series_n',{ n:s.n })):''}</span><button type="button" class="lk" data-a="sedit">${esc(t('series_edit'))}</button>`;
+  else if (!serEdit) head += `<button type="button" class="lk" data-a="sedit">${esc(t('series_set'))}</button>`;
+  head += `</div>`;
+  let body = '';
+  if (serEdit) { const names = [...new Set(books().map(b => b.series && b.series.name).filter(Boolean))];
+    body = `<div class="sered"><input id="sname" list="snames" placeholder="${esc(t('series_name'))}" value="${esc(s && s.name || '')}"><datalist id="snames">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+      <input id="snum" inputmode="decimal" placeholder="${esc(t('series_num'))}" value="${esc(s && s.n || '')}"><button type="button" class="btn" data-a="sok">OK</button></div>`; }
+  if (serState === 'loading' && !rows.length) body += `<p class="note"><span class="spin"></span>${esc(t('series_loading'))}</p>`;
+  if (rows.length) body += `<div class="parts">` + rows.map((r,i) => `<button type="button" class="part" data-pi="${i}" ${isCur(r)?'aria-current="true"':''}>
+      <span class="pn">${esc(r.n || '·')}</span><span class="pt">${esc(r.title)}</span>
+      <span class="ps">${r.lib ? (r.lib.rating ? `<span class="stars">${starStr(r.lib.rating)}</span>` : `<span class="pill ${r.lib.status==='read'?'read':''}">${esc(t('sh_'+r.lib.status))}</span>`) : ''}</span></button>`).join('') + `</div>`;
+  if (s && s.name) body += `<button type="button" class="lk" data-a="sfind">${esc(t('series_find'))}</button>`;
+  else if (serState === 'none' && !serEdit) body += `<p class="note">${esc(t('series_none'))}</p>`;
+  box.innerHTML = head + body;
+}
+async function loadSeries(){
+  const my = cur.id;
+  if (cur.series && cur.series.name && !cur.series.id) { serState = 'manual'; renderSeries(); return; }
+  serState = 'loading'; renderSeries();
+  let v = null; try { v = await findSeries(cur); } catch(e) { v = undefined; }
+  if (dlg.dataset.kind !== 'book' || !cur || cur.id !== my) return;
+  autoSer = v || null; serState = v ? 'found' : 'none';
+  if (v && (!cur.series || !cur.series.name)) {
+    const mine = v.parts.find(p => p.q === cur.wd || p.q === v.self || norm(p.title) === norm(cur.title));
+    cur.series = { id:v.id, name:v.name, n:mine && mine.n || '' };
+    if (db.books[cur.id] && !db.books[cur.id].series) putBook(Object.assign({}, db.books[cur.id], { series:cur.series }));
+  }
+  renderSeries();
+}
+async function enrich(b){
+  const g = await searchGoogle('intitle:' + b.title + (b.authors ? ' inauthor:' + b.authors.split(',')[0].split(' ').pop() : '')).catch(() => []);
+  const hit = g.find(x => norm(x.title).includes(norm(b.title)) || norm(b.title).includes(norm(x.title)));
+  if (!hit) return;
+  if (dlg.dataset.kind !== 'book' || !cur || cur.id !== b.id || cur._touched) return;
+  for (const k of ['cover','desc','pages','year','cats']) if (!cur[k] && hit[k]) cur[k] = hit[k];
+  if (!cur.authors && hit.authors) cur.authors = hit.authors;
+  const keep = autoSer, st = serState; openBook(cur); autoSer = keep; serState = st; renderSeries();
 }
 function drawRate(){
   const r = cur.rating||0, w = t('rate_words');
@@ -246,6 +368,17 @@ function drawRate(){
 dlg.addEventListener('click', e => {
   if (dlg.dataset.kind !== 'book') return;
   const b = e.target.closest('button'); if (!b) return;
+  if (cur) cur._touched = true;
+  if (b.dataset.pi !== undefined) { const r = partRows[+b.dataset.pi]; if (!r) return;
+    if (r.lib) { if (r.lib.id !== cur.id) openBook(r.lib); return; }
+    const sid = (autoSer && autoSer.id) || (cur.series && cur.series.id) || '', sname = (autoSer && autoSer.name) || (cur.series && cur.series.name) || '';
+    const nb = { id:'w_' + r.q, wd:r.q, title:r.title, authors:cur.authors || '', year:'', pages:'', cover:'', desc:'', cats:'', series:{ id:sid, name:sname, n:r.n || '' } };
+    const keep = autoSer; openBook(nb); cur._touched = false; if (keep) { autoSer = keep; serState = 'found'; renderSeries(); } enrich(nb); return; }
+  if (b.dataset.a === 'sedit') { serEdit = true; renderSeries(); $('sname').focus(); return; }
+  if (b.dataset.a === 'sok') { const nm = $('sname').value.trim(), n = $('snum').value.trim();
+    cur.series = nm ? { id:(cur.series && cur.series.name === nm && cur.series.id) || '', name:nm, n } : null; if (!cur.series) delete cur.series;
+    serEdit = false; renderSeries(); return; }
+  if (b.dataset.a === 'sfind') { const q = (cur.series.name + ' ' + (cur.authors||'').split(',')[0]).trim(); dlg.close(); $('q').value = q; doSearch(q); return; }
   if (b.dataset.r) { cur.rating = cur.rating === +b.dataset.r ? 0 : +b.dataset.r; drawRate(); return; }
   if (b.dataset.st) { cur.status = b.dataset.st; dlg.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed', x===b));
     if (cur.status==='read' && !$('ff').value) $('ff').value = today();
@@ -256,12 +389,14 @@ dlg.addEventListener('click', e => {
   if (a === 'del') { dropBook(cur.id); dlg.close(); renderAll(); if (lastResults.length) renderResults(); toast(t('t_removed')); }
   if (a === 'save') {
     if (!cur.status) cur.status = cur.rating ? 'read' : 'want';
+    if (serEdit && $('sname')) { const nm = $('sname').value.trim(), n = $('snum').value.trim(); if (nm) cur.series = { id:(cur.series && cur.series.name === nm && cur.series.id) || '', name:nm, n }; else delete cur.series; serEdit = false; }
     cur.started = $('fs').value; cur.finished = $('ff').value; cur.note = $('fn').value.trim();
     if (!cur.added) cur.added = Date.now();
     if (cur.status==='read' && !cur.finished) cur.finished = today();
     putBook(cur); dlg.close(); renderAll(); if (lastResults.length) renderResults(); toast(t('t_saved'));
   }
 });
+dlg.addEventListener('input', () => { if (cur && dlg.dataset.kind === 'book') cur._touched = true; });
 $('addman').addEventListener('click', () => {
   dlg.dataset.kind = 'manual';
   dlg.innerHTML = `<form id="mf" style="position:relative;padding:28px"><button class="x" type="button" onclick="this.closest('dialog').close()" aria-label="${esc(t('close'))}">×</button>
