@@ -1,0 +1,63 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isMe(uid) { return signedIn() && request.auth.uid == uid; }
+    function userDoc(uid) { return get(/databases/$(database)/documents/users/$(uid)); }
+    function isAdmin() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && userDoc(request.auth.uid).data.get('role', '') == 'admin';
+    }
+    function verified() { return request.auth.token.email_verified == true; }
+    function notBanned(uid) { return userDoc(uid).data.get('banned', false) != true; }
+    function validNick(n) { return n is string && n.matches('^[a-z0-9_]{3,20}$'); }
+    function validProfile(d) {
+      return validNick(d.nick) && d.bio is string && d.bio.size() <= 300
+        && d.avatar is string && d.avatar.size() < 150000 && d.stats is map;
+    }
+
+    // ники: каждый ник может занять только один человек
+    match /nicknames/{nick} {
+      allow read: if true;
+      allow create: if signedIn() && validNick(nick)
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == request.auth.uid
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.nick == nick;
+      allow delete: if isAdmin()
+        || (signedIn() && resource.data.uid == request.auth.uid
+            && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.nick != nick);
+    }
+
+    // профили: видны всем, менять может только владелец; роль и бан — только админ
+    match /users/{uid} {
+      allow read: if true;
+      allow create: if isMe(uid)
+        && request.resource.data.keys().hasOnly(['nick', 'bio', 'avatar', 'createdAt', 'stats'])
+        && validProfile(request.resource.data)
+        && getAfter(/databases/$(database)/documents/nicknames/$(request.resource.data.nick)).data.uid == uid;
+      allow update: if (isMe(uid)
+          && resource.data.get('banned', false) != true
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nick', 'bio', 'avatar', 'stats'])
+          && validProfile(request.resource.data)
+          && (request.resource.data.nick == resource.data.nick
+              || getAfter(/databases/$(database)/documents/nicknames/$(request.resource.data.nick)).data.uid == uid))
+        || (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['banned']));
+      allow delete: if isAdmin();
+    }
+
+    // почта пользователя: видит только он сам и админ
+    match /private/{uid} {
+      allow read: if isMe(uid) || isAdmin();
+      allow create, update: if isMe(uid)
+        && request.resource.data.keys().hasOnly(['email'])
+        && request.resource.data.email == request.auth.token.email;
+    }
+
+    // книги: свои читает и пишет только владелец (с подтверждённой почтой), админ может смотреть
+    match /libraries/{uid}/{doc=**} {
+      allow read: if isMe(uid) || isAdmin();
+      allow write: if isMe(uid) && verified() && notBanned(uid);
+    }
+  }
+}

@@ -7,183 +7,58 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<style>
-/* VOICE: светлый, нежный, аккуратный — как красивое приложение
-   IDEA: личная книжная полка, где главное — обложки
-   PICTURE: блок «Читаю сейчас» с крупными обложками
-   COLOUR and TYPE: белый, мягкий серо-розовый фон блоков, розовый акцент; Onest
-   LAYOUT: шапка, поиск, «читаю сейчас», полки сеткой */
-:root{color-scheme:light dark;
---bg:light-dark(#ffffff,#121014);--ink:light-dark(#17151a,#f3f0f4);--acc:#e8507a;--gold:#f5b301;--onacc:#fff;
---mute:color-mix(in srgb,var(--ink) 52%,var(--bg));--soft:color-mix(in srgb,var(--ink) 5%,var(--bg));
---line:color-mix(in srgb,var(--ink) 11%,var(--bg));--card:var(--soft);--acc2:color-mix(in srgb,var(--acc) 16%,var(--bg))}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Onest,system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
-h1,h2,h3{font-weight:700;line-height:1.1;margin:0;text-wrap:balance;letter-spacing:-.02em}
-button,input,select,textarea{font:inherit;color:inherit}
-button{cursor:pointer}
-:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-.wrap{max-width:1180px;margin:0 auto;padding:0 max(4vw,16px)}
-.hero{padding:clamp(28px,5vw,56px) 0 8px}
-.top{display:flex;flex-wrap:wrap;gap:20px 40px;align-items:flex-end;justify-content:space-between}
-.hero h1{font-size:clamp(34px,5vw,50px);font-weight:800;outline:none;border-radius:8px;letter-spacing:-.03em}
-.sub{color:var(--mute);margin:8px 0 0}
-.stats{display:flex;flex-wrap:wrap;gap:10px}
-.stat{background:var(--soft);border-radius:16px;padding:12px 18px;min-width:110px}
-.stat b{display:block;font-size:26px;font-weight:800;line-height:1.1;letter-spacing:-.02em}
-.stat span{font-size:13px;color:var(--mute)}
-.now{margin-top:28px;background:var(--soft);border-radius:24px;padding:22px}
-.now h2{font-size:18px;margin-bottom:14px}
-.shelf{display:flex;gap:16px;overflow-x:auto;padding:4px 2px 8px;scroll-snap-type:x mandatory;scrollbar-width:thin}
-.shelf .bk{flex:none;width:132px;scroll-snap-align:start;text-align:left}
-.shelf .bk h3{font-size:14px;margin-top:8px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.shelf .tag{display:block;font-size:12px;color:var(--mute);margin-top:2px}
-.empty-shelf{color:var(--mute);margin:0}
-.cv{position:relative;aspect-ratio:2/3;border-radius:10px;overflow:hidden;background:var(--c,#6b3b7a);display:block;width:100%}
-.cv img{width:100%;height:100%;object-fit:cover;display:block}
-.cv .gen{position:absolute;inset:0;padding:14% 11%;display:flex;flex-direction:column;justify-content:space-between;color:#fff;background:linear-gradient(160deg,#ffffff26,transparent 55%,#00000026)}
-.cv .gen b{font-weight:700;font-size:15px;line-height:1.15;overflow:hidden;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical}
-.cv .gen small{font-size:11px;opacity:.9}
-.search{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(12px);padding:14px 0}
-.sform{display:flex;gap:8px}
-.sform input{flex:1;height:52px;border:0;border-radius:16px;padding:0 18px;background:var(--soft);font-size:16px}
-.sform input:focus{outline:2px solid var(--acc)}
-.btn{height:44px;padding:0 18px;border-radius:14px;border:0;background:var(--ink);color:var(--bg);font-weight:600}
-.sform .btn{height:52px;padding:0 22px;background:var(--acc);color:var(--onacc)}
-.btn.ghost{background:var(--soft);color:var(--ink)}
-section.band{padding:26px 0 8px}
-.head{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;margin-bottom:16px}
-.head h2{font-size:26px}
-.note{color:var(--mute);font-size:14px}
-.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
-.tabs button{flex:none;height:40px;padding:0 16px;border-radius:99px;border:0;background:var(--soft);font-weight:600;font-size:14px}
-.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-.tabs em{font-style:normal;opacity:.5;margin-left:5px}
-.tools{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 20px}
-.tools input,.tools select{height:44px;border:0;border-radius:12px;padding:0 14px;background:var(--soft);font-size:15px}
-.tools input{flex:1;min-width:180px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:26px 18px}
-.card{background:none;border:0;padding:0;text-align:left;display:flex;flex-direction:column;gap:6px}
-.card .cv{box-shadow:0 4px 14px #0000001a;transition:transform .2s,box-shadow .2s}
-.card:hover .cv{transform:translateY(-4px);box-shadow:0 14px 28px #00000026}
-.card h3{font-size:15px;font-weight:600;line-height:1.25;margin-top:4px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.card p{margin:0;font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pill{align-self:flex-start;font-size:12px;font-weight:600;padding:3px 10px;border-radius:99px;background:var(--soft);color:var(--mute)}
-.pill.read{background:var(--acc2);color:var(--acc)}
-.heart{position:absolute;right:8px;top:8px;width:28px;height:28px;border-radius:50%;background:#fffffff2;color:var(--acc);font-size:15px;display:grid;place-items:center}
-.stars{color:var(--gold);letter-spacing:1px;font-size:14px}
-.res .acts{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
-.res .acts button{height:32px;padding:0 10px;font-size:12px;border-radius:99px;border:0;background:var(--soft);font-weight:600}
-.res .acts button.on{background:var(--acc);color:var(--onacc)}
-.empty{padding:44px 20px;text-align:center;color:var(--mute);background:var(--soft);border-radius:20px}
-.spin{display:inline-block;width:18px;height:18px;border:3px solid var(--line);border-top-color:var(--acc);border-radius:50%;animation:r 1s linear infinite;vertical-align:-4px;margin-right:8px}
-@keyframes r{to{transform:rotate(1turn)}}
-dialog{border:0;border-radius:24px;padding:0;width:min(760px,94vw);max-height:92vh;background:var(--bg);color:var(--ink);box-shadow:0 30px 80px #0006}
-dialog::backdrop{background:#0006;backdrop-filter:blur(4px)}
-.dl{display:grid;grid-template-columns:200px minmax(0,1fr);gap:26px;padding:28px}
-.dl h2{font-size:26px}
-.dl .by{color:var(--mute);margin:6px 0 12px}
-.meta{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
-.meta span{font-size:12px;background:var(--soft);padding:4px 10px;border-radius:99px}
-.desc{font-size:15px;max-height:170px;overflow:auto;margin:0 0 16px;color:var(--mute)}
-.seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:14px}
-.seg button{height:44px;border-radius:12px;border:0;background:var(--soft);font-weight:600;font-size:14px}
-.seg button[aria-pressed=true]{background:var(--acc);color:var(--onacc)}
-.rate{display:flex;align-items:center;gap:2px;margin-bottom:14px}
-.rate button{width:44px;height:44px;border:0;background:none;font-size:30px;color:var(--line);padding:0;line-height:1}
-.rate button.on{color:var(--gold)}
-.rate small{margin-left:8px;color:var(--mute)}
-label.f{display:block;font-size:13px;color:var(--mute);margin-bottom:10px}
-label.f input,label.f textarea{display:block;width:100%;margin-top:4px;border:0;border-radius:12px;padding:11px 13px;background:var(--soft);font-size:16px}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.dfoot{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;padding:16px 28px 24px;border-top:1px solid var(--line)}
-.x{position:absolute;right:12px;top:10px;width:44px;height:44px;border-radius:50%;border:0;background:var(--soft);font-size:22px;z-index:1}
-.toast{visibility:hidden;position:fixed;left:50%;bottom:22px;transform:translate(-50%,120px);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:14px;font-weight:600;transition:transform .3s;z-index:20;max-width:90vw}
-.toast.show{visibility:visible;transform:translate(-50%,0)}
-footer{padding:40px 0 48px;color:var(--mute);font-size:14px}
-footer .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-.auth{position:fixed;inset:0;z-index:30;background:var(--bg);display:grid;place-items:center;padding:20px;overflow:auto}
-.auth[hidden]{display:none}
-.abox{width:min(400px,100%)}
-.abox .logo{width:64px;height:64px;border-radius:18px;background:var(--acc2);display:grid;place-items:center;margin-bottom:18px}
-.abox h2{font-size:30px;font-weight:800;margin-bottom:6px}
-.abox p{color:var(--mute);margin:0 0 22px}
-.abox .btn{width:100%;height:52px;background:var(--acc);color:var(--onacc);margin-top:4px}
-.abox .err{color:var(--acc);font-size:14px;min-height:20px;margin:6px 0}
-.links{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:16px}
-.lk{background:none;border:0;padding:6px 0;color:var(--acc);font-weight:600;font-size:14px}
-.acct{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin-bottom:8px}
-/* темы */
-.fab{position:fixed;right:18px;bottom:18px;z-index:15;width:52px;height:52px;border-radius:50%;border:0;background:var(--ink);color:var(--bg);display:grid;place-items:center;box-shadow:0 8px 24px #0004;transition:transform .2s}
-.fab:hover{transform:scale(1.07) rotate(-8deg)}
-.tpanel{position:fixed;right:18px;bottom:82px;z-index:16;width:min(340px,calc(100vw - 36px));background:var(--bg);color:var(--ink);border-radius:22px;padding:18px;box-shadow:0 20px 60px #0005,0 0 0 1px var(--line)}
-.tpanel[hidden]{display:none}
-.tpanel h3{font-size:17px;margin-bottom:12px}
-.sw{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.sw button{border:0;background:none;padding:0;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:12px;font-weight:600}
-.sw i{display:block;width:100%;aspect-ratio:1;border-radius:14px;position:relative;box-shadow:inset 0 0 0 1px #0000001a}
-.sw i::after{content:"";position:absolute;right:18%;bottom:18%;width:34%;height:34%;border-radius:50%;background:var(--a)}
-.sw button[aria-pressed=true] i{outline:3px solid var(--acc);outline-offset:2px}
-.own{display:flex;gap:10px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line);align-items:center;flex-wrap:wrap}
-.own label{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;flex:1}
-.own input{width:44px;height:44px;border:0;border-radius:12px;padding:0;background:none;cursor:pointer}
-.own input::-webkit-color-swatch-wrapper{padding:0}.own input::-webkit-color-swatch{border:1px solid var(--line);border-radius:12px}
-:root[data-skin=neon] .hero h1{text-shadow:0 0 22px color-mix(in srgb,var(--acc) 80%,transparent)}
-:root[data-skin=neon] .stat b{color:var(--acc);text-shadow:0 0 14px var(--acc)}
-:root[data-skin=neon] .sform .btn,:root[data-skin=neon] .abox .btn,:root[data-skin=neon] .seg button[aria-pressed=true]{box-shadow:0 0 20px color-mix(in srgb,var(--acc) 70%,transparent)}
-:root[data-skin=neon] .card .cv{box-shadow:0 0 0 1px color-mix(in srgb,var(--acc) 55%,transparent),0 0 24px color-mix(in srgb,var(--acc) 30%,transparent)}
-:root[data-skin=neon] .tabs button[aria-pressed=true]{background:var(--acc);color:var(--onacc);box-shadow:0 0 16px var(--acc)}
-:root[data-skin=neon] .now{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 35%,transparent)}
-:root[data-skin=neon] .stars{color:#2ef2ff;text-shadow:0 0 8px #2ef2ff}
-:root[data-skin=mini] .cv,:root[data-skin=mini] .now,:root[data-skin=mini] .stat,:root[data-skin=mini] .btn,:root[data-skin=mini] .sform input,:root[data-skin=mini] .tabs button{border-radius:4px}
-@media(max-width:600px){
-.dl{grid-template-columns:1fr;padding:22px}.dl .cv{max-width:150px}
-.grid{grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:20px 12px}
-.shelf .bk{width:108px}.stat{flex:1 1 40%;padding:10px 14px}.stat b{font-size:22px}.now{padding:16px;border-radius:20px}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
-</style>
+<link rel="stylesheet" href="css/app.css">
 </head>
 <body>
+<div class="wrap bar">
+  <select class="lang" id="lang" aria-label="Language"></select>
+  <button class="me" id="me" type="button" hidden aria-haspopup="true" aria-expanded="false"></button>
+</div>
+<div class="menu" id="menu" hidden>
+  <button type="button" data-m="profile" data-i18n="m_profile"></button>
+  <button type="button" data-m="admin" id="madmin" hidden data-i18n="m_admin"></button>
+  <button type="button" data-m="logout" data-i18n="m_logout"></button>
+</div>
+
 <header class="hero">
   <div class="wrap">
     <div class="top">
       <div>
-        <h1 id="title">TyunBooks</h1>
-        <p class="sub">Прочитанные, любимые и те, что ждут своей очереди</p>
+        <h1>TyunBooks</h1>
+        <p class="sub" data-i18n="tagline"></p>
       </div>
       <div class="stats" id="stats"></div>
     </div>
-    <div class="now"><h2 id="nowt">Читаю сейчас</h2><div class="shelf" id="shelf"></div></div>
+    <div class="now"><h2 id="nowt"></h2><div class="shelf" id="shelf"></div></div>
   </div>
 </header>
 
 <div class="search">
   <div class="wrap">
     <form class="sform" id="sform">
-      <input id="q" type="search" placeholder="Найти любую книгу: название, автор…" autocomplete="off" aria-label="Поиск книг">
-      <button class="btn" type="submit">Найти</button>
+      <input id="q" type="search" autocomplete="off" data-i18n-ph="search_ph">
+      <button class="btn" type="submit" data-i18n="search_btn"></button>
     </form>
   </div>
 </div>
 
 <main class="wrap">
   <section class="band" id="results" hidden>
-    <div class="head"><h2 id="rtitle">Результаты поиска</h2><button class="btn ghost" id="rclose" type="button">Скрыть</button></div>
+    <div class="head"><h2 id="rtitle"></h2><button class="btn ghost" id="rclose" type="button" data-i18n="hide"></button></div>
     <div id="rbody"></div>
   </section>
 
   <section class="band">
-    <div class="head"><h2>Мои полки</h2><button class="btn ghost" id="addman" type="button">+ Добавить вручную</button></div>
+    <div class="head"><h2 data-i18n="my_shelves"></h2><button class="btn ghost" id="addman" type="button" data-i18n="add_manual"></button></div>
     <div class="tabs" id="tabs"></div>
     <div class="tools">
-      <input id="filter" type="search" placeholder="Поиск по моим книгам" aria-label="Поиск по моим книгам">
-      <select id="sort" aria-label="Сортировка">
-        <option value="added">Сначала новые</option>
-        <option value="rating">По оценке</option>
-        <option value="finished">По дате прочтения</option>
-        <option value="title">По названию</option>
-        <option value="author">По автору</option>
+      <input id="filter" type="search" data-i18n-ph="filter_ph">
+      <select id="sort">
+        <option value="added" data-i18n="sort_added"></option>
+        <option value="rating" data-i18n="sort_rating"></option>
+        <option value="finished" data-i18n="sort_finished"></option>
+        <option value="title" data-i18n="sort_title"></option>
+        <option value="author" data-i18n="sort_author"></option>
       </select>
     </div>
     <div id="mine"></div>
@@ -191,40 +66,32 @@ footer .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 </main>
 
 <footer class="wrap">
-  <div class="acct" id="acct">Книги хранятся в этом браузере. Иногда делай резервную копию, чтобы ничего не потерять.</div>
+  <div class="acct" id="acct"></div>
   <div class="row">
-    <button class="btn ghost" id="exp" type="button">Скачать копию</button>
-    <button class="btn ghost" id="imp" type="button">Восстановить из копии</button>
+    <button class="btn ghost" id="exp" type="button" data-i18n="backup_dl"></button>
+    <button class="btn ghost" id="imp" type="button" data-i18n="backup_restore"></button>
     <input type="file" id="impf" accept=".json,application/json" hidden>
   </div>
-  <p>Данные о книгах: Google Books и Open Library</p>
+  <p data-i18n="data_src"></p>
 </footer>
 
 <div class="auth" id="auth" hidden>
-  <form class="abox" id="af" novalidate>
-    <div class="logo"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#e8507a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6.5A2.5 2.5 0 0 0 4 21.5 2.5 2.5 0 0 0 6.5 24H19"/><path d="M9 7h6"/></svg></div>
-    <h2 id="ah">С возвращением</h2>
-    <p id="ap">Войди, чтобы открыть свою библиотеку на любом устройстве</p>
-    <label class="f">Почта<input id="ae" type="email" autocomplete="email" required></label>
-    <label class="f">Пароль<input id="aw" type="password" autocomplete="current-password" minlength="6" required></label>
-    <div class="err" id="aerr" role="alert"></div>
-    <button class="btn" type="submit" id="ab">Войти</button>
-    <div class="links"><button type="button" class="lk" id="amode">Создать аккаунт</button><button type="button" class="lk" id="areset">Забыла пароль</button></div>
-  </form>
+  <select class="lang alang" id="alang" aria-label="Language"></select>
+  <div class="abox" id="abox"></div>
 </div>
 
 <dialog id="dlg"></dialog>
 <div class="toast" id="toast" role="status"></div>
-<button class="fab" id="fab" type="button" aria-label="Оформление" aria-expanded="false"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4 4h-2a2 2 0 0 0-1.5 3.3A1.7 1.7 0 0 1 12 22z"/><circle cx="7.5" cy="10.5" r="1.3" fill="currentColor"/><circle cx="11" cy="6.5" r="1.3" fill="currentColor"/><circle cx="16" cy="8" r="1.3" fill="currentColor"/></svg></button>
+<button class="fab" id="fab" type="button" aria-expanded="false"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4 4h-2a2 2 0 0 0-1.5 3.3A1.7 1.7 0 0 1 12 22z"/><circle cx="7.5" cy="10.5" r="1.3" fill="currentColor"/><circle cx="11" cy="6.5" r="1.3" fill="currentColor"/><circle cx="16" cy="8" r="1.3" fill="currentColor"/></svg></button>
 <div class="tpanel" id="tpanel" hidden>
-  <h3>Оформление</h3>
+  <h3 data-i18n="theme"></h3>
   <div class="sw" id="sw"></div>
-  <div class="own"><label>Фон <input type="color" id="cbg"></label><label>Акцент <input type="color" id="cacc"></label></div>
+  <div class="own"><label><span data-i18n="theme_bg"></span> <input type="color" id="cbg"></label><label><span data-i18n="theme_acc"></span> <input type="color" id="cacc"></label></div>
 </div>
 
 <script>
-/* Настройки Firebase (публичные ключи веб-приложения) */
-const FIREBASE_CONFIG = {
+/* Публичные ключи веб-приложения Firebase */
+window.FIREBASE_CONFIG = {
   apiKey: "AIzaSyCJAYOygchOIMnE71gvxM4sMC19SoR7pAg",
   authDomain: "biblioteka-77b63.firebaseapp.com",
   projectId: "biblioteka-77b63",
@@ -236,312 +103,7 @@ const FIREBASE_CONFIG = {
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script>
-{
-const ST = {
-  want:{t:'Хочу прочитать',s:'Хочу'},
-  reading:{t:'Читаю сейчас',s:'Читаю'},
-  read:{t:'Прочитано',s:'Прочитано'},
-  dropped:{t:'Бросила',s:'Бросила'}
-};
-const TABS = [['all','Все'],['reading','Читаю'],['want','Хочу прочитать'],['read','Прочитано'],['dropped','Бросила'],['fav','Любимые ♥']];
-const KEY = 'bookshelf.v1';
-const PALETTE = ['#6b3b7a','#2f5d8a','#a2453b','#2e6b62','#8a5a2b','#4a3f8f','#9b3a63','#35556b','#7a6a2e','#5b2d4f'];
-
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const today = () => { const d = new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
-const hash = s => { let h = 0; for (const c of String(s)) h = (h*31 + c.charCodeAt(0)) | 0; return Math.abs(h); };
-const plural = (n, a, b, c) => { const m = n%10, h = n%100; return m===1&&h!==11 ? a : m>=2&&m<=4&&(h<10||h>=20) ? b : c; };
-const $ = id => document.getElementById(id);
-
-let db = { name:'TyunBooks', books:{} };
-let uid = null, fs = null, unsub = null, loading = false;
-const cache = () => { try { localStorage.setItem(uid ? KEY+':'+uid : KEY, JSON.stringify(db)); } catch(e) {} };
-const fail = () => toast('Не получилось сохранить. Проверь интернет');
-const userDoc = () => fs.collection('libraries').doc(uid);
-const clean = b => { const o = {}; for (const k of ['id','title','authors','year','pages','cover','desc','cats','status','rating','fav','added','started','finished','note']) if (b[k] !== undefined) o[k] = b[k]; o.desc = String(o.desc||'').slice(0,1500); return o; };
-function putBook(b){ db.books[b.id] = b; cache(); if (uid) userDoc().collection('books').doc(b.id).set(clean(b)).catch(fail); }
-function dropBook(id){ delete db.books[id]; cache(); if (uid) userDoc().collection('books').doc(id).delete().catch(fail); }
-function putMeta(){ cache(); if (uid) userDoc().set({ name: db.name, theme }, { merge: true }).catch(fail); }
-
-let tab = 'all', lastResults = [];
-
-/* ---------- темы ---------- */
-const THEMES = {
-  soft:{n:'Нежная'}, dark:{n:'Тёмная',bg:'#121014',acc:'#ff6b95'}, neon:{n:'Неон',bg:'#07060d',ink:'#f4eeff',acc:'#ff2bd6',skin:'neon'},
-  pastel:{n:'Пастель',bg:'#fbf7ff',ink:'#2b2340',acc:'#9b7bea'}, mini:{n:'Минимал',bg:'#ffffff',ink:'#000000',acc:'#111111',skin:'mini'},
-  coffee:{n:'Кофе',bg:'#f8f2ec',ink:'#2a1f18',acc:'#b5653a'}, ocean:{n:'Океан',bg:'#0b1622',ink:'#e8f1fa',acc:'#3fbfff'}, cyber:{n:'Кибер',bg:'#0a0f0a',ink:'#e6ffe9',acc:'#c6ff2e',skin:'neon'}
-};
-const lum = h => { const n = parseInt(h.slice(1),16), c = [n>>16&255,n>>8&255,n&255].map(v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4}); return .2126*c[0]+.7152*c[1]+.0722*c[2]; };
-const okHex = h => /^#[0-9a-f]{6}$/i.test(h||'');
-let theme = { id:'soft' };
-try { const t = JSON.parse(localStorage.getItem(KEY+':theme')||'null'); if (t && t.id) theme = t; } catch(e) {}
-function applyTheme(){
-  const r = document.documentElement.style, t = theme.id==='custom' ? theme : (THEMES[theme.id]||THEMES.soft);
-  ['--bg','--ink','--acc','--onacc'].forEach(v=>r.removeProperty(v)); r.removeProperty('color-scheme');
-  document.documentElement.dataset.skin = t.skin || '';
-  if (okHex(t.bg)) { const dark = lum(t.bg) < .3; r.setProperty('--bg', t.bg); r.setProperty('--ink', okHex(t.ink) ? t.ink : dark ? '#f3f0f4' : '#17151a'); r.setProperty('color-scheme', dark ? 'dark' : 'light'); }
-  if (okHex(t.acc)) { r.setProperty('--acc', t.acc); r.setProperty('--onacc', lum(t.acc) > .45 ? '#111' : '#fff'); }
-  const cs = getComputedStyle(document.documentElement);
-  $('cbg').value = okHex(t.bg) ? t.bg : (matchMedia('(prefers-color-scheme: dark)').matches ? '#121014' : '#ffffff');
-  $('cacc').value = okHex(t.acc) ? t.acc : '#e8507a';
-  $('sw').innerHTML = Object.entries(THEMES).map(([k,v])=>`<button type="button" data-th="${k}" aria-pressed="${theme.id===k}"><i style="background:${v.bg||'#ffffff'};--a:${v.acc||'#e8507a'}"></i>${v.n}</button>`).join('');
-}
-function setTheme(t){ theme = t; try { localStorage.setItem(KEY+':theme', JSON.stringify(t)); } catch(e) {} applyTheme(); if (typeof putMeta === 'function' && uid) putMeta(); }
-applyTheme();
-$('fab').addEventListener('click', e => { e.stopPropagation(); const p = $('tpanel'); p.hidden = !p.hidden; $('fab').setAttribute('aria-expanded', !p.hidden); });
-document.addEventListener('click', e => { if (!$('tpanel').hidden && !e.target.closest('#tpanel,#fab')) { $('tpanel').hidden = true; $('fab').setAttribute('aria-expanded', false); } });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') $('tpanel').hidden = true; });
-$('sw').addEventListener('click', e => { const b = e.target.closest('[data-th]'); if (b) setTheme({ id:b.dataset.th }); });
-const custom = () => setTheme({ id:'custom', bg:$('cbg').value, acc:$('cacc').value, skin:'' });
-$('cbg').addEventListener('input', custom); $('cacc').addEventListener('input', custom);
-
-function toast(msg){ const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(()=>t.classList.remove('show'), 2400); }
-
-function cover(b){
-  const col = PALETTE[hash(b.title + b.authors) % PALETTE.length];
-  const gen = `<span class="gen"><b>${esc(b.title)}</b><small>${esc(b.authors)}</small></span>`;
-  const img = b.cover && /^https:\/\//.test(b.cover) ? `<img src="${esc(b.cover)}" alt="" loading="lazy" onerror="this.remove()">` : '';
-  return `<span class="cv" style="--c:${col}">${gen}${img}</span>`;
-}
-const starStr = r => r ? '★'.repeat(r) + '☆'.repeat(5-r) : '';
-
-/* ---------- поиск ---------- */
-async function searchGoogle(q){
-  const u = 'https://www.googleapis.com/books/v1/volumes?maxResults=30&printType=books&q=' + encodeURIComponent(q);
-  const r = await fetch(u); if (!r.ok) throw new Error('g'+r.status);
-  const j = await r.json();
-  return (j.items||[]).map(it => {
-    const v = it.volumeInfo || {};
-    let img = (v.imageLinks && (v.imageLinks.thumbnail || v.imageLinks.smallThumbnail)) || '';
-    img = img.replace(/^http:/,'https:').replace('&edge=curl','');
-    return { id:'g_'+it.id, title:v.title + (v.subtitle && v.subtitle.length < 40 ? '. '+v.subtitle : ''), authors:(v.authors||[]).join(', '),
-      year:(v.publishedDate||'').slice(0,4), pages:v.pageCount||'', cover:img,
-      desc:(v.description||'').replace(/<[^>]*>/g,' ').slice(0,2500), cats:(v.categories||[]).join(', ') };
-  }).filter(b => b.title);
-}
-async function searchOL(q){
-  const r = await fetch('https://openlibrary.org/search.json?limit=30&fields=key,title,author_name,first_publish_year,cover_i,number_of_pages_median,subject&q=' + encodeURIComponent(q));
-  if (!r.ok) throw new Error('o'+r.status);
-  const j = await r.json();
-  return (j.docs||[]).map(d => ({ id:'o_'+String(d.key).split('/').pop(), title:d.title, authors:(d.author_name||[]).slice(0,3).join(', '),
-    year:d.first_publish_year||'', pages:d.number_of_pages_median||'', cover:d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg` : '',
-    desc:'', cats:(d.subject||[]).slice(0,3).join(', ') }));
-}
-async function doSearch(q){
-  $('results').hidden = false;
-  $('rtitle').textContent = 'Ищу «' + q + '»';
-  $('rbody').innerHTML = '<p class="note"><span class="spin"></span>Листаю каталоги…</p>';
-  let list = [];
-  try { list = await searchGoogle(q); } catch(e) {}
-  if (list.length < 3) { try { list = list.concat(await searchOL(q)); } catch(e) {} }
-  const seen = new Set();
-  list = list.filter(b => { const k = (b.title+'|'+b.authors).toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
-  lastResults = list;
-  $('rtitle').textContent = list.length ? `Нашлось по запросу «${q}»` : `По запросу «${q}» ничего`;
-  renderResults();
-}
-function renderResults(){
-  if (!lastResults.length){ $('rbody').innerHTML = '<div class="empty">Ничего не нашлось. Попробуй другое написание или добавь книгу вручную.</div>'; return; }
-  $('rbody').innerHTML = '<div class="grid res">' + lastResults.map((b,i) => {
-    const mine = db.books[b.id];
-    return `<div class="card"><button type="button" class="card" data-ri="${i}" style="width:100%">${cover(b)}<h3>${esc(b.title)}</h3><p>${esc(b.authors||'Автор неизвестен')}${b.year?' · '+esc(b.year):''}</p></button>
-      <div class="acts">${Object.keys(ST).slice(0,3).map(s=>`<button type="button" data-ri="${i}" data-st="${s}" class="${mine&&mine.status===s?'on':''}">${ST[s].s}</button>`).join('')}</div></div>`;
-  }).join('') + '</div>';
-}
-$('sform').addEventListener('submit', e => { e.preventDefault(); const q = $('q').value.trim(); if (q) doSearch(q); });
-$('rclose').addEventListener('click', () => { $('results').hidden = true; });
-$('rbody').addEventListener('click', e => {
-  const b = e.target.closest('[data-ri]'); if (!b) return;
-  const src = lastResults[+b.dataset.ri];
-  if (b.dataset.st) { setStatus(src, b.dataset.st); renderResults(); }
-  else openBook(db.books[src.id] || src);
-});
-
-/* ---------- данные ---------- */
-function setStatus(src, st){
-  const b = db.books[src.id] || Object.assign({}, src, { added: Date.now(), rating:0, fav:false, note:'', started:'', finished:'' });
-  if (b.status === st && db.books[src.id]) { toast('Уже на полке «' + ST[st].t + '»'); return; }
-  b.status = st;
-  if (st === 'reading' && !b.started) b.started = today();
-  if (st === 'read' && !b.finished) b.finished = today();
-  putBook(b); renderAll();
-  toast('«' + b.title + '» → ' + ST[st].t);
-}
-
-/* ---------- окно книги ---------- */
-let cur = null;
-function openBook(b){
-  cur = Object.assign({}, b);
-  const inLib = !!db.books[b.id];
-  const meta = [b.year && b.year+' г.', b.pages && b.pages+' стр.', b.cats].filter(Boolean);
-  $('dlg').innerHTML = `<div style="position:relative"><button class="x" type="button" data-a="close" aria-label="Закрыть">×</button>
-  <div class="dl"><div>${cover(b)}</div><div>
-    <h2>${esc(b.title)}</h2><p class="by">${esc(b.authors||'Автор неизвестен')}</p>
-    ${meta.length?`<div class="meta">${meta.map(m=>`<span>${esc(m)}</span>`).join('')}</div>`:''}
-    ${b.desc?`<p class="desc">${esc(b.desc)}</p>`:''}
-    <div class="seg">${Object.keys(ST).map(s=>`<button type="button" data-st="${s}" aria-pressed="${cur.status===s}">${ST[s].t}</button>`).join('')}</div>
-    <div class="rate" id="rate"></div>
-    <div class="two"><label class="f">Начала<input type="date" id="fs" value="${esc(cur.started||'')}"></label>
-    <label class="f">Закончила<input type="date" id="ff" value="${esc(cur.finished||'')}"></label></div>
-    <label class="f">Мои мысли о книге<textarea id="fn" rows="3" placeholder="Цитаты, впечатления, кому посоветовать…">${esc(cur.note||'')}</textarea></label>
-  </div></div>
-  <div class="dfoot"><div style="display:flex;gap:8px;flex-wrap:wrap">
-    <button class="btn ghost" type="button" data-a="fav" aria-pressed="${!!cur.fav}">${cur.fav?'♥ В любимых':'♡ В любимые'}</button>
-    ${inLib?'<button class="btn ghost" type="button" data-a="del">Убрать с полки</button>':''}</div>
-    <button class="btn" type="button" data-a="save">${inLib?'Сохранить':'Добавить на полку'}</button></div></div>`;
-  drawRate();
-  $('dlg').showModal();
-}
-function drawRate(){
-  const r = cur.rating||0, words = ['','Не понравилась','Так себе','Неплохо','Очень понравилась','Шедевр!'];
-  $('rate').innerHTML = [1,2,3,4,5].map(n=>`<button type="button" data-r="${n}" class="${n<=r?'on':''}" aria-label="${n} из 5">★</button>`).join('') + `<small>${r?words[r]:'Поставь оценку'}</small>`;
-}
-$('dlg').addEventListener('click', e => {
-  if (e.target === $('dlg')) { $('dlg').close(); return; }
-  const t = e.target.closest('button'); if (!t) return;
-  if (t.dataset.r) { cur.rating = cur.rating === +t.dataset.r ? 0 : +t.dataset.r; drawRate(); return; }
-  if (t.dataset.st) { cur.status = t.dataset.st; $('dlg').querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed', x===t));
-    if (cur.status==='read' && !$('ff').value) $('ff').value = today();
-    if (cur.status==='reading' && !$('fs').value) $('fs').value = today(); return; }
-  const a = t.dataset.a;
-  if (a === 'close') $('dlg').close();
-  if (a === 'fav') { cur.fav = !cur.fav; t.textContent = cur.fav ? '♥ В любимых' : '♡ В любимые'; }
-  if (a === 'del') { dropBook(cur.id); $('dlg').close(); renderAll(); if (lastResults.length) renderResults(); toast('Книга убрана'); }
-  if (a === 'save') {
-    if (!cur.status) cur.status = cur.rating ? 'read' : 'want';
-    cur.started = $('fs').value; cur.finished = $('ff').value; cur.note = $('fn').value.trim();
-    if (!cur.added) cur.added = Date.now();
-    if (cur.status==='read' && !cur.finished) cur.finished = today();
-    putBook(cur); $('dlg').close(); renderAll(); if (lastResults.length) renderResults();
-    toast('Сохранено');
-  }
-});
-
-/* ---------- ручное добавление ---------- */
-$('addman').addEventListener('click', () => {
-  $('dlg').innerHTML = `<form id="mf" style="position:relative;padding:26px"><button class="x" type="button" data-a="close" aria-label="Закрыть">×</button>
-    <h2 style="font-size:26px;margin-bottom:16px">Добавить книгу вручную</h2>
-    <label class="f">Название<input id="mt" required></label><label class="f">Автор<input id="ma"></label>
-    <div class="two"><label class="f">Год<input id="my" inputmode="numeric"></label><label class="f">Страниц<input id="mp" inputmode="numeric"></label></div>
-    <button class="btn" type="submit" style="width:100%">Дальше</button></form>`;
-  $('dlg').showModal();
-  $('mf').addEventListener('submit', e => { e.preventDefault();
-    const b = { id:'m_'+Date.now().toString(36), title:$('mt').value.trim(), authors:$('ma').value.trim(), year:$('my').value.trim(), pages:$('mp').value.trim(), cover:'', desc:'', cats:'' };
-    if (!b.title) return; $('dlg').close(); openBook(b); });
-});
-
-/* ---------- отрисовка ---------- */
-function books(){ return Object.values(db.books); }
-function renderTop(){
-  const all = books();
-  const read = all.filter(b=>b.status==='read');
-  const rated = read.filter(b=>b.rating), avg = rated.length ? (rated.reduce((s,b)=>s+b.rating,0)/rated.length).toFixed(1) : '—';
-  const pages = read.reduce((s,b)=>s+(+b.pages||0),0);
-  $('stats').innerHTML = [[read.length, plural(read.length,'книга прочитана','книги прочитаны','книг прочитано')],
-    [pages.toLocaleString('ru-RU'), plural(pages,'страница','страницы','страниц')],
-    [avg, 'средняя оценка'], [all.filter(b=>b.status==='want').length, 'в планах']]
-    .map(([n,l])=>`<div class="stat"><b>${n}</b><span>${l}</span></div>`).join('');
-  const reading = all.filter(b=>b.status==='reading').sort((a,b)=>b.added-a.added);
-  const onShelf = reading.length ? reading : read.sort((a,b)=>(b.finished||'').localeCompare(a.finished||'')).slice(0,12);
-  $('nowt').textContent = reading.length ? 'Читаю сейчас' : 'Недавно прочитанные';
-  $('shelf').innerHTML = onShelf.length ? onShelf.map(b=>`<button type="button" class="bk card" data-id="${esc(b.id)}">${cover(b)}<h3>${esc(b.title)}</h3>
-      <span class="tag">${b.rating?'<span class="stars">'+starStr(b.rating)+'</span>':esc(b.authors||'')}</span></button>`).join('')
-    : `<p class="empty-shelf">Здесь появятся книги, которые ты читаешь. Найди первую через поиск ↓</p>`;
-}
-function renderTabs(){
-  const all = books(), cnt = k => k==='all'?all.length : k==='fav'?all.filter(b=>b.fav).length : all.filter(b=>b.status===k).length;
-  $('tabs').innerHTML = TABS.map(([k,l])=>`<button type="button" data-t="${k}" aria-pressed="${tab===k}">${l}<em>${cnt(k)}</em></button>`).join('');
-}
-function renderMine(){
-  const f = $('filter').value.trim().toLowerCase(), so = $('sort').value;
-  let list = books().filter(b => tab==='all' || (tab==='fav' ? b.fav : b.status===tab));
-  if (f) list = list.filter(b => (b.title+' '+b.authors).toLowerCase().includes(f));
-  const cmp = { added:(a,b)=>b.added-a.added, rating:(a,b)=>(b.rating||0)-(a.rating||0), finished:(a,b)=>(b.finished||'').localeCompare(a.finished||''),
-    title:(a,b)=>a.title.localeCompare(b.title,'ru'), author:(a,b)=>(a.authors||'').localeCompare(b.authors||'','ru') }[so];
-  list.sort(cmp);
-  if (loading) { $('mine').innerHTML = '<p class="note"><span class="spin"></span>Загружаю библиотеку…</p>'; return; }
-  if (!list.length) { $('mine').innerHTML = `<div class="empty">${books().length ? 'На этой полке пока пусто' : 'Библиотека пока пустая. Начни с поиска: например, «Мастер и Маргарита» или любимый автор.'}</div>`; return; }
-  $('mine').innerHTML = '<div class="grid">' + list.map(b => `<button type="button" class="card" data-id="${esc(b.id)}">
-    <span style="position:relative;display:block">${cover(b)}${b.fav?'<span class="heart">♥</span>':''}</span>
-    <h3>${esc(b.title)}</h3><p>${esc(b.authors||'Автор неизвестен')}</p>${b.rating?`<span class="stars">${starStr(b.rating)}</span>`:tab==='all'?`<span class="pill ${b.status==='read'?'read':''}">${ST[b.status]?.s||''}</span>`:''}</button>`).join('') + '</div>';
-}
-function renderAll(){ renderTop(); renderTabs(); renderMine(); }
-
-$('tabs').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; tab = b.dataset.t; renderTabs(); renderMine(); });
-$('filter').addEventListener('input', renderMine);
-$('sort').addEventListener('change', renderMine);
-$('mine').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b && db.books[b.dataset.id]) openBook(db.books[b.dataset.id]); });
-$('shelf').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b && db.books[b.dataset.id]) openBook(db.books[b.dataset.id]); });
-
-/* ---------- резервная копия ---------- */
-$('exp').addEventListener('click', () => {
-  const blob = new Blob([JSON.stringify(db, null, 1)], { type:'application/json' });
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'moya-biblioteka-' + today() + '.json';
-  document.body.appendChild(a); a.click(); a.remove(); toast('Копия скачана');
-});
-$('imp').addEventListener('click', () => $('impf').click());
-$('impf').addEventListener('change', async e => {
-  const file = e.target.files[0]; if (!file) return;
-  try { const d = JSON.parse(await file.text()); if (!d || typeof d.books !== 'object') throw 0;
-    if (d.name) { db.name = String(d.name); putMeta(); }
-    for (const b of Object.values(d.books)) if (b && b.id && b.title) putBook(Object.assign({}, b, { id: String(b.id).replace(/\//g,'_') }));
-    renderAll(); toast('Библиотека восстановлена'); }
-  catch(err) { toast('Это не похоже на файл копии библиотеки'); }
-  e.target.value = '';
-});
-
-/* ---------- вход и синхронизация ---------- */
-const AERR = { 'auth/invalid-email':'Похоже, в почте опечатка', 'auth/email-already-in-use':'На эту почту уже есть аккаунт. Попробуй войти',
-  'auth/weak-password':'Пароль слишком короткий: нужно минимум 6 символов', 'auth/invalid-credential':'Неверная почта или пароль',
-  'auth/wrong-password':'Неверная почта или пароль', 'auth/user-not-found':'Такого аккаунта нет. Создай новый',
-  'auth/missing-password':'Введи пароль', 'auth/too-many-requests':'Слишком много попыток. Подожди немного',
-  'auth/network-request-failed':'Нет интернета', 'auth/api-key-not-valid.-please-pass-a-valid-api-key.':'Ошибка ключа сайта', 'auth/unauthorized-domain':'Этот адрес не разрешён в настройках Firebase', 'auth/operation-not-allowed':'Вход по почте не включён в Firebase' };
-let signup = false;
-function authMode(){ $('ah').textContent = signup ? 'Привет!' : 'С возвращением';
-  $('ap').textContent = signup ? 'Создай аккаунт, и твои книги будут сохраняться навсегда и на всех устройствах' : 'Войди, чтобы открыть свою библиотеку на любом устройстве';
-  $('ab').textContent = signup ? 'Создать аккаунт' : 'Войти'; $('amode').textContent = signup ? 'У меня уже есть аккаунт' : 'Создать аккаунт';
-  $('aw').autocomplete = signup ? 'new-password' : 'current-password'; $('aerr').textContent = ''; }
-
-if (FIREBASE_CONFIG && window.firebase) {
-  firebase.initializeApp(FIREBASE_CONFIG);
-  const auth = firebase.auth(); fs = firebase.firestore();
-  loading = true; renderAll();
-  $('amode').onclick = () => { signup = !signup; authMode(); };
-  $('areset').onclick = async () => { const e = $('ae').value.trim(); if (!e) { $('aerr').textContent = 'Сначала впиши почту'; return; }
-    try { await auth.sendPasswordResetEmail(e); $('aerr').textContent = 'Письмо для смены пароля отправлено на ' + e; }
-    catch(err) { $('aerr').textContent = AERR[err.code] || 'Не получилось отправить письмо'; } };
-  $('af').addEventListener('submit', async e => { e.preventDefault();
-    const em = $('ae').value.trim(), pw = $('aw').value; $('ab').disabled = true; $('aerr').textContent = '';
-    try { signup ? await auth.createUserWithEmailAndPassword(em, pw) : await auth.signInWithEmailAndPassword(em, pw); }
-    catch(err) { $('aerr').textContent = AERR[err.code] || ('Что-то пошло не так: ' + (err.code || 'ошибка')); }
-    $('ab').disabled = false; });
-  auth.onAuthStateChanged(async u => {
-    if (unsub) { unsub(); unsub = null; }
-    if (!u) { uid = null; db = { name:'TyunBooks', books:{} }; loading = true; renderAll(); authMode(); $('auth').hidden = false; $('acct').textContent = ''; return; }
-    $('auth').hidden = true; uid = u.uid; loading = true;
-    try { const raw = localStorage.getItem(KEY+':'+uid); db = raw ? JSON.parse(raw) : { name:'TyunBooks', books:{} }; if (raw) loading = false; } catch(e) { db = { name:'TyunBooks', books:{} }; }
-    renderAll();
-    $('acct').innerHTML = `Всё сохраняется в твоём аккаунте <b>${esc(u.email)}</b><button type="button" class="lk" id="out">Выйти</button>`;
-    $('out').onclick = () => auth.signOut();
-    try { const m = await userDoc().get(); if (m.exists && m.data().name) { db.name = String(m.data().name); const t = m.data().theme; if (t && t.id) { theme = t; try { localStorage.setItem(KEY+':theme', JSON.stringify(t)); } catch(e) {} applyTheme(); } renderTop(); } else if (!m.exists) putMeta(); } catch(e) {}
-    let first = true;
-    unsub = userDoc().collection('books').onSnapshot(snap => {
-      const books = {}; snap.forEach(d => { books[d.id] = d.data(); });
-      if (first) { first = false;
-        let old = {}; try { old = (JSON.parse(localStorage.getItem(KEY)||'{}').books) || {}; } catch(e) {}
-        const moved = Object.values(old).filter(b => b && b.id && !books[b.id]);
-        if (snap.empty && moved.length) { moved.forEach(b => { books[b.id] = b; userDoc().collection('books').doc(String(b.id)).set(clean(b)).catch(fail); });
-          try { localStorage.removeItem(KEY); } catch(e) {} toast('Книги из браузера перенесены в аккаунт'); }
-      }
-      db.books = books; loading = false; cache(); renderAll(); if (lastResults.length) renderResults();
-    }, () => { loading = false; renderAll(); toast('Не удалось загрузить книги. Проверь интернет'); });
-  });
-} else {
-  try { const raw = localStorage.getItem(KEY); if (raw) db = Object.assign(db, JSON.parse(raw)); } catch(e) {}
-  renderAll();
-}
-}
-</script>
+<script src="js/i18n.js"></script>
+<script src="js/app.js"></script>
 </body>
 </html>

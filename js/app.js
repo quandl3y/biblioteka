@@ -1,0 +1,576 @@
+{
+/* ================= основа ================= */
+const L = window.I18N;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today = () => { const d = new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
+const hash = s => { let h = 0; for (const c of String(s)) h = (h*31 + c.charCodeAt(0)) | 0; return Math.abs(h); };
+const store = { get(k){ try { return localStorage.getItem(k); } catch(e) { return null; } }, set(k,v){ try { localStorage.setItem(k,v); } catch(e) {} }, del(k){ try { localStorage.removeItem(k); } catch(e) {} } };
+const KEY = 'bookshelf.v1';
+const ST = ['want','reading','read','dropped'];
+const TABS = ['all','reading','want','read','dropped','fav'];
+const PALETTE = ['#6b3b7a','#2f5d8a','#a2453b','#2e6b62','#8a5a2b','#4a3f8f','#9b3a63','#35556b','#7a6a2e','#5b2d4f'];
+const NICK_RE = /^[a-z0-9_]{3,20}$/;
+
+/* ================= язык ================= */
+let lang = store.get(KEY+':lang');
+if (!L[lang]) { const n = (navigator.language||'ru').slice(0,2); lang = L[n] ? n : 'ru'; }
+function t(k, vars){
+  let v = L[lang][k] ?? L.ru[k] ?? k;
+  if (typeof v === 'string' && vars) v = v.replace(/\{(\w+)\}/g, (m,n) => vars[n] ?? '');
+  return v;
+}
+function pl(k, n){
+  const f = t(k); if (!Array.isArray(f)) return f;
+  if (f.length === 1) return f[0];
+  if (f.length === 2) return n === 1 ? f[0] : f[1];
+  const m = n%10, h = n%100; return m===1&&h!==11 ? f[0] : m>=2&&m<=4&&(h<10||h>=20) ? f[1] : f[2];
+}
+function applyStatic(){
+  document.documentElement.lang = t('_html');
+  document.querySelectorAll('[data-i18n]').forEach(e => e.textContent = t(e.dataset.i18n));
+  document.querySelectorAll('[data-i18n-ph]').forEach(e => { e.placeholder = t(e.dataset.i18nPh); e.setAttribute('aria-label', t(e.dataset.i18nPh)); });
+  $('fab').setAttribute('aria-label', t('theme'));
+  const opts = Object.keys(L).map(k => `<option value="${k}"${k===lang?' selected':''}>${k.toUpperCase()} · ${esc(L[k]._name)}</option>`).join('');
+  $('lang').innerHTML = opts; $('alang').innerHTML = opts;
+}
+function setLang(l){
+  if (!L[l]) return; lang = l; store.set(KEY+':lang', l);
+  if (fbAuth) fbAuth.languageCode = l === 'ky' ? 'ru' : l;
+  applyStatic(); applyTheme(); renderAll(); renderMe();
+  if (!$('auth').hidden) renderAuth(true);
+  if (lastResults.length) renderResults();
+}
+$('lang').addEventListener('change', e => setLang(e.target.value));
+$('alang').addEventListener('change', e => setLang(e.target.value));
+
+function toast(msg){ const el = $('toast'); el.textContent = msg; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(()=>el.classList.remove('show'), 2600); }
+
+/* ================= состояние ================= */
+let db = { books:{} }, tab = 'all', lastResults = [], loading = false;
+let fbAuth = null, fs = null, uid = null, me = null, unsubBooks = null, unsubMe = null;
+const cloud = !!(window.FIREBASE_CONFIG && window.firebase);
+
+/* ================= темы ================= */
+const THEMES = {
+  soft:{}, dark:{bg:'#121014',acc:'#ff6b95'}, neon:{bg:'#07060d',ink:'#f4eeff',acc:'#ff2bd6',skin:'neon'},
+  pastel:{bg:'#fbf7ff',ink:'#2b2340',acc:'#9b7bea'}, mini:{bg:'#ffffff',ink:'#000000',acc:'#111111',skin:'mini'},
+  coffee:{bg:'#f8f2ec',ink:'#2a1f18',acc:'#b5653a'}, ocean:{bg:'#0b1622',ink:'#e8f1fa',acc:'#3fbfff'}, cyber:{bg:'#0a0f0a',ink:'#e6ffe9',acc:'#c6ff2e',skin:'neon'}
+};
+const lum = h => { const n = parseInt(h.slice(1),16), c = [n>>16&255,n>>8&255,n&255].map(v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4}); return .2126*c[0]+.7152*c[1]+.0722*c[2]; };
+const okHex = h => /^#[0-9a-f]{6}$/i.test(h||'');
+let theme = { id:'soft' };
+try { const x = JSON.parse(store.get(KEY+':theme')||'null'); if (x && x.id) theme = x; } catch(e) {}
+function applyTheme(){
+  const r = document.documentElement.style, th = theme.id==='custom' ? theme : (THEMES[theme.id]||THEMES.soft);
+  ['--bg','--ink','--acc','--onacc','color-scheme'].forEach(v=>r.removeProperty(v));
+  document.documentElement.dataset.skin = th.skin || '';
+  if (okHex(th.bg)) { const dark = lum(th.bg) < .3; r.setProperty('--bg', th.bg); r.setProperty('--ink', okHex(th.ink) ? th.ink : dark ? '#f3f0f4' : '#17151a'); r.setProperty('color-scheme', dark ? 'dark' : 'light'); }
+  if (okHex(th.acc)) { r.setProperty('--acc', th.acc); r.setProperty('--onacc', lum(th.acc) > .45 ? '#111' : '#fff'); }
+  $('cbg').value = okHex(th.bg) ? th.bg : (matchMedia('(prefers-color-scheme: dark)').matches ? '#121014' : '#ffffff');
+  $('cacc').value = okHex(th.acc) ? th.acc : '#e8507a';
+  $('sw').innerHTML = Object.entries(THEMES).map(([k,v])=>`<button type="button" data-th="${k}" aria-pressed="${theme.id===k}"><i style="background:${v.bg||'#ffffff'};--a:${v.acc||'#e8507a'}"></i>${esc(t('th_'+k))}</button>`).join('');
+}
+function setTheme(x){ theme = x; store.set(KEY+':theme', JSON.stringify(x)); applyTheme(); if (uid) libDoc().set({ theme }, { merge:true }).catch(()=>{}); }
+$('fab').addEventListener('click', e => { e.stopPropagation(); const p = $('tpanel'); p.hidden = !p.hidden; $('fab').setAttribute('aria-expanded', !p.hidden); });
+document.addEventListener('click', e => {
+  if (!$('tpanel').hidden && !e.target.closest('#tpanel,#fab')) { $('tpanel').hidden = true; $('fab').setAttribute('aria-expanded', false); }
+  if (!$('menu').hidden && !e.target.closest('#menu,#me')) { $('menu').hidden = true; $('me').setAttribute('aria-expanded', false); }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('tpanel').hidden = true; $('menu').hidden = true; } });
+$('sw').addEventListener('click', e => { const b = e.target.closest('[data-th]'); if (b) setTheme({ id:b.dataset.th }); });
+const custom = () => setTheme({ id:'custom', bg:$('cbg').value, acc:$('cacc').value });
+$('cbg').addEventListener('change', custom); $('cacc').addEventListener('change', custom);
+$('cbg').addEventListener('input', () => { theme = { id:'custom', bg:$('cbg').value, acc:$('cacc').value }; applyTheme(); });
+$('cacc').addEventListener('input', () => { theme = { id:'custom', bg:$('cbg').value, acc:$('cacc').value }; applyTheme(); });
+
+/* ================= книги: вид ================= */
+function cover(b){
+  const col = PALETTE[hash(b.title + b.authors) % PALETTE.length];
+  const img = b.cover && /^https:\/\//.test(b.cover) ? `<img src="${esc(b.cover)}" alt="" loading="lazy" onerror="this.remove()">` : '';
+  return `<span class="cv" style="--c:${col}"><span class="gen"><b>${esc(b.title)}</b><small>${esc(b.authors)}</small></span>${img}</span>`;
+}
+const starStr = r => r ? '★'.repeat(r) + '☆'.repeat(5-r) : '';
+const books = () => Object.values(db.books);
+function statsOf(list){
+  const read = list.filter(b=>b.status==='read'), rated = read.filter(b=>b.rating);
+  return { read:read.length, reading:list.filter(b=>b.status==='reading').length, want:list.filter(b=>b.status==='want').length,
+    pages:read.reduce((s,b)=>s+(+b.pages||0),0), avg: rated.length ? Math.round(rated.reduce((s,b)=>s+b.rating,0)/rated.length*10)/10 : 0 };
+}
+function statTiles(s){
+  return [[s.read, pl('stat_read', s.read)], [(s.pages||0).toLocaleString(t('_locale')), pl('stat_pages', s.pages||0)],
+    [s.avg ? s.avg.toFixed(1) : '—', t('stat_avg')], [s.want||0, t('stat_want')]]
+    .map(([n,l])=>`<div class="stat"><b>${esc(n)}</b><span>${esc(l)}</span></div>`).join('');
+}
+function renderTop(){
+  const all = books(), read = all.filter(b=>b.status==='read');
+  $('stats').innerHTML = statTiles(statsOf(all));
+  const reading = all.filter(b=>b.status==='reading').sort((a,b)=>b.added-a.added);
+  const onShelf = reading.length ? reading : read.sort((a,b)=>(b.finished||'').localeCompare(a.finished||'')).slice(0,12);
+  $('nowt').textContent = t(reading.length || !read.length ? 'now_reading' : 'recent_read');
+  $('shelf').innerHTML = onShelf.length ? onShelf.map(b=>`<button type="button" class="bk card" data-id="${esc(b.id)}">${cover(b)}<h3>${esc(b.title)}</h3>
+      <span class="tag">${b.rating?'<span class="stars">'+starStr(b.rating)+'</span>':esc(b.authors||'')}</span></button>`).join('')
+    : `<p class="empty-shelf">${esc(t('shelf_empty'))}</p>`;
+}
+function renderTabs(){
+  const all = books(), cnt = k => k==='all'?all.length : k==='fav'?all.filter(b=>b.fav).length : all.filter(b=>b.status===k).length;
+  $('tabs').innerHTML = TABS.map(k=>`<button type="button" data-t="${k}" aria-pressed="${tab===k}">${esc(t('tab_'+k))}<em>${cnt(k)}</em></button>`).join('');
+}
+function renderMine(){
+  if (loading) { $('mine').innerHTML = `<p class="note"><span class="spin"></span>${esc(t('loading_lib'))}</p>`; return; }
+  const f = $('filter').value.trim().toLowerCase(), so = $('sort').value;
+  let list = books().filter(b => tab==='all' || (tab==='fav' ? b.fav : b.status===tab));
+  if (f) list = list.filter(b => (b.title+' '+b.authors).toLowerCase().includes(f));
+  const cmp = { added:(a,b)=>b.added-a.added, rating:(a,b)=>(b.rating||0)-(a.rating||0), finished:(a,b)=>(b.finished||'').localeCompare(a.finished||''),
+    title:(a,b)=>a.title.localeCompare(b.title), author:(a,b)=>(a.authors||'').localeCompare(b.authors||'') }[so];
+  list.sort(cmp);
+  if (!list.length) { $('mine').innerHTML = `<div class="empty">${esc(t(books().length ? 'empty_tab' : 'empty_lib'))}</div>`; return; }
+  $('mine').innerHTML = '<div class="grid">' + list.map(b => `<button type="button" class="card" data-id="${esc(b.id)}">
+    <span style="position:relative;display:block">${cover(b)}${b.fav?'<span class="heart">♥</span>':''}</span>
+    <h3>${esc(b.title)}</h3><p>${esc(b.authors||t('unknown_author'))}</p>${b.rating?`<span class="stars">${starStr(b.rating)}</span>`:tab==='all'&&ST.includes(b.status)?`<span class="pill ${b.status==='read'?'read':''}">${esc(t('sh_'+b.status))}</span>`:''}</button>`).join('') + '</div>';
+}
+function renderFoot(){ $('acct').textContent = uid && me ? t('backup_cloud', { n: me.nick }) : cloud ? '' : t('backup_local'); }
+function renderAll(){ renderTop(); renderTabs(); renderMine(); renderFoot(); }
+
+$('tabs').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; tab = b.dataset.t; renderTabs(); renderMine(); });
+$('filter').addEventListener('input', renderMine);
+$('sort').addEventListener('change', renderMine);
+$('mine').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b && db.books[b.dataset.id]) openBook(db.books[b.dataset.id]); });
+$('shelf').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b && db.books[b.dataset.id]) openBook(db.books[b.dataset.id]); });
+
+/* ================= хранение ================= */
+const libDoc = () => fs.collection('libraries').doc(uid);
+const cache = () => store.set(uid ? KEY+':'+uid : KEY, JSON.stringify(db));
+const fail = () => toast(t('t_savefail'));
+const clean = b => { const o = {}; for (const k of ['id','title','authors','year','pages','cover','desc','cats','status','rating','fav','added','started','finished','note']) if (b[k] !== undefined) o[k] = b[k]; o.desc = String(o.desc||'').slice(0,1500); return o; };
+function putBook(b){ db.books[b.id] = b; cache(); if (uid) libDoc().collection('books').doc(b.id).set(clean(b)).catch(fail); syncStats(); }
+function dropBook(id){ delete db.books[id]; cache(); if (uid) libDoc().collection('books').doc(id).delete().catch(fail); syncStats(); }
+let statsTimer = null, statsBusy = false;
+function syncStats(){
+  if (!uid || !me) return; clearTimeout(statsTimer);
+  statsTimer = setTimeout(async () => {
+    const s = statsOf(books()), o = me.stats || {}; if (Object.keys(s).every(k => s[k] === o[k]) || statsBusy) return;
+    statsBusy = true; try { await fs.collection('users').doc(uid).update({ stats:s }); } catch(e) {} statsBusy = false;
+  }, 1500);
+}
+
+/* ================= поиск ================= */
+async function searchGoogle(q){
+  const r = await fetch('https://www.googleapis.com/books/v1/volumes?maxResults=30&printType=books&q=' + encodeURIComponent(q)); if (!r.ok) throw new Error('g'+r.status);
+  const j = await r.json();
+  return (j.items||[]).map(it => { const v = it.volumeInfo || {};
+    let img = (v.imageLinks && (v.imageLinks.thumbnail || v.imageLinks.smallThumbnail)) || '';
+    img = img.replace(/^http:/,'https:').replace('&edge=curl','');
+    return { id:'g_'+it.id, title:v.title + (v.subtitle && v.subtitle.length < 40 ? '. '+v.subtitle : ''), authors:(v.authors||[]).join(', '),
+      year:(v.publishedDate||'').slice(0,4), pages:v.pageCount||'', cover:img, desc:(v.description||'').replace(/<[^>]*>/g,' ').slice(0,2500), cats:(v.categories||[]).join(', ') };
+  }).filter(b => b.title);
+}
+async function searchOL(q){
+  const r = await fetch('https://openlibrary.org/search.json?limit=30&fields=key,title,author_name,first_publish_year,cover_i,number_of_pages_median,subject&q=' + encodeURIComponent(q)); if (!r.ok) throw new Error('o'+r.status);
+  const j = await r.json();
+  return (j.docs||[]).map(d => ({ id:'o_'+String(d.key).split('/').pop(), title:d.title, authors:(d.author_name||[]).slice(0,3).join(', '),
+    year:d.first_publish_year||'', pages:d.number_of_pages_median||'', cover:d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg` : '', desc:'', cats:(d.subject||[]).slice(0,3).join(', ') }));
+}
+let lastQ = '';
+async function doSearch(q){
+  lastQ = q; $('results').hidden = false; $('rtitle').textContent = t('searching', { q });
+  $('rbody').innerHTML = `<p class="note"><span class="spin"></span>${esc(t('browsing'))}</p>`;
+  let list = []; try { list = await searchGoogle(q); } catch(e) {}
+  if (list.length < 3) { try { list = list.concat(await searchOL(q)); } catch(e) {} }
+  const seen = new Set();
+  lastResults = list.filter(b => { const k = (b.title+'|'+b.authors).toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
+  renderResults();
+}
+function renderResults(){
+  $('rtitle').textContent = t(lastResults.length ? 'found' : 'notfound', { q:lastQ });
+  if (!lastResults.length) { $('rbody').innerHTML = `<div class="empty">${esc(t('notfound_hint'))}</div>`; return; }
+  $('rbody').innerHTML = '<div class="grid res">' + lastResults.map((b,i) => { const mine = db.books[b.id];
+    return `<div class="card"><button type="button" class="card" data-ri="${i}" style="width:100%">${cover(b)}<h3>${esc(b.title)}</h3><p>${esc(b.authors||t('unknown_author'))}${b.year?' · '+esc(b.year):''}</p></button>
+      <div class="acts">${ST.slice(0,3).map(s=>`<button type="button" data-ri="${i}" data-st="${s}" class="${mine&&mine.status===s?'on':''}">${esc(t('sh_'+s))}</button>`).join('')}</div></div>`;
+  }).join('') + '</div>';
+}
+$('sform').addEventListener('submit', e => { e.preventDefault(); const q = $('q').value.trim(); if (q) doSearch(q); });
+$('rclose').addEventListener('click', () => { $('results').hidden = true; });
+$('rbody').addEventListener('click', e => {
+  const b = e.target.closest('[data-ri]'); if (!b) return; const src = lastResults[+b.dataset.ri];
+  if (b.dataset.st) { setStatus(src, b.dataset.st); renderResults(); } else openBook(db.books[src.id] || src);
+});
+function setStatus(src, st){
+  const had = db.books[src.id];
+  if (had && had.status === st) { toast(t('t_already', { s:t('st_'+st) })); return; }
+  const b = Object.assign({ rating:0, fav:false, note:'', started:'', finished:'' }, had || src, { added:(had&&had.added)||Date.now() });
+  b.status = st;
+  if (st === 'reading' && !b.started) b.started = today();
+  if (st === 'read' && !b.finished) b.finished = today();
+  putBook(b); renderAll(); toast(t('t_moved', { t:b.title, s:t('st_'+st) }));
+}
+
+/* ================= окно книги ================= */
+const dlg = $('dlg');
+dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+let cur = null;
+function openBook(b){
+  cur = Object.assign({}, b); const inLib = !!db.books[b.id];
+  const meta = [b.year && t('year_s',{y:b.year}), b.pages && t('pages_s',{p:b.pages}), b.cats].filter(Boolean);
+  dlg.innerHTML = `<div style="position:relative"><button class="x" type="button" data-a="close" aria-label="${esc(t('close'))}">×</button>
+  <div class="dl"><div>${cover(b)}</div><div>
+    <h2>${esc(b.title)}</h2><p class="by">${esc(b.authors||t('unknown_author'))}</p>
+    ${meta.length?`<div class="meta">${meta.map(m=>`<span>${esc(m)}</span>`).join('')}</div>`:''}
+    ${b.desc?`<p class="desc">${esc(b.desc)}</p>`:''}
+    <div class="seg">${ST.map(s=>`<button type="button" data-st="${s}" aria-pressed="${cur.status===s}">${esc(t('st_'+s))}</button>`).join('')}</div>
+    <div class="rate" id="rate"></div>
+    <div class="two"><label class="f">${esc(t('started'))}<input type="date" id="fs" value="${esc(cur.started||'')}"></label>
+    <label class="f">${esc(t('finished'))}<input type="date" id="ff" value="${esc(cur.finished||'')}"></label></div>
+    <label class="f">${esc(t('notes'))}<textarea id="fn" rows="3" placeholder="${esc(t('notes_ph'))}">${esc(cur.note||'')}</textarea></label>
+  </div></div>
+  <div class="dfoot"><div style="display:flex;gap:8px;flex-wrap:wrap">
+    <button class="btn ghost" type="button" data-a="fav">${esc(t(cur.fav?'fav_on':'fav_off'))}</button>
+    ${inLib?`<button class="btn ghost" type="button" data-a="del">${esc(t('remove'))}</button>`:''}</div>
+    <button class="btn" type="button" data-a="save">${esc(t(inLib?'save':'add_to_shelf'))}</button></div></div>`;
+  drawRate(); dlg.dataset.kind = 'book'; if (!dlg.open) dlg.showModal();
+}
+function drawRate(){
+  const r = cur.rating||0, w = t('rate_words');
+  $('rate').innerHTML = [1,2,3,4,5].map(n=>`<button type="button" data-r="${n}" class="${n<=r?'on':''}" aria-label="${esc(t('rate_of',{n}))}">★</button>`).join('') + `<small>${esc(r?w[r]:t('rate_prompt'))}</small>`;
+}
+dlg.addEventListener('click', e => {
+  if (dlg.dataset.kind !== 'book') return;
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.r) { cur.rating = cur.rating === +b.dataset.r ? 0 : +b.dataset.r; drawRate(); return; }
+  if (b.dataset.st) { cur.status = b.dataset.st; dlg.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed', x===b));
+    if (cur.status==='read' && !$('ff').value) $('ff').value = today();
+    if (cur.status==='reading' && !$('fs').value) $('fs').value = today(); return; }
+  const a = b.dataset.a;
+  if (a === 'close') dlg.close();
+  if (a === 'fav') { cur.fav = !cur.fav; b.textContent = t(cur.fav?'fav_on':'fav_off'); }
+  if (a === 'del') { dropBook(cur.id); dlg.close(); renderAll(); if (lastResults.length) renderResults(); toast(t('t_removed')); }
+  if (a === 'save') {
+    if (!cur.status) cur.status = cur.rating ? 'read' : 'want';
+    cur.started = $('fs').value; cur.finished = $('ff').value; cur.note = $('fn').value.trim();
+    if (!cur.added) cur.added = Date.now();
+    if (cur.status==='read' && !cur.finished) cur.finished = today();
+    putBook(cur); dlg.close(); renderAll(); if (lastResults.length) renderResults(); toast(t('t_saved'));
+  }
+});
+$('addman').addEventListener('click', () => {
+  dlg.dataset.kind = 'manual';
+  dlg.innerHTML = `<form id="mf" style="position:relative;padding:28px"><button class="x" type="button" onclick="this.closest('dialog').close()" aria-label="${esc(t('close'))}">×</button>
+    <h2 style="font-size:26px;margin-bottom:16px">${esc(t('manual_title'))}</h2>
+    <label class="f">${esc(t('f_title'))}<input id="mt" required></label><label class="f">${esc(t('f_author'))}<input id="ma"></label>
+    <div class="two"><label class="f">${esc(t('f_year'))}<input id="my" inputmode="numeric"></label><label class="f">${esc(t('f_pages'))}<input id="mp" inputmode="numeric"></label></div>
+    <button class="btn" type="submit" style="width:100%">${esc(t('next'))}</button></form>`;
+  dlg.showModal();
+  $('mf').addEventListener('submit', e => { e.preventDefault();
+    const b = { id:'m_'+Date.now().toString(36), title:$('mt').value.trim(), authors:$('ma').value.trim(), year:$('my').value.trim(), pages:$('mp').value.trim(), cover:'', desc:'', cats:'' };
+    if (b.title) openBook(b); });
+});
+
+/* ================= резервная копия ================= */
+$('exp').addEventListener('click', () => {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(db, null, 1)], { type:'application/json' }));
+  a.download = 'tyunbooks-' + today() + '.json'; document.body.appendChild(a); a.click(); a.remove(); toast(t('t_backup'));
+});
+$('imp').addEventListener('click', () => $('impf').click());
+$('impf').addEventListener('change', async e => {
+  const file = e.target.files[0]; if (!file) return;
+  try { const d = JSON.parse(await file.text()); if (!d || typeof d.books !== 'object') throw 0;
+    for (const b of Object.values(d.books)) if (b && b.id && b.title) putBook(Object.assign({}, b, { id:String(b.id).replace(/\//g,'_') }));
+    renderAll(); toast(t('t_restored')); }
+  catch(err) { toast(t('t_badfile')); }
+  e.target.value = '';
+});
+
+/* ================= аватар и шапка ================= */
+const okAva = s => typeof s === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(s);
+function ava(p, cls){ const n = (p && p.nick || '?')[0].toUpperCase();
+  return `<span class="ava ${cls||''}">${p && okAva(p.avatar) ? `<img src="${esc(p.avatar)}" alt="">` : esc(n)}</span>`; }
+function renderMe(){
+  const b = $('me'); if (!uid || !me) { b.hidden = true; return; }
+  b.hidden = false; b.innerHTML = ava(me) + `<span class="nk">@${esc(me.nick)}</span>`; b.setAttribute('aria-label', t('m_profile'));
+  $('madmin').hidden = me.role !== 'admin';
+}
+$('me').addEventListener('click', e => { e.stopPropagation(); const m = $('menu'); m.hidden = !m.hidden; $('me').setAttribute('aria-expanded', !m.hidden); });
+$('menu').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; $('menu').hidden = true;
+  if (b.dataset.m === 'profile') openProfile(me.nick);
+  if (b.dataset.m === 'admin') openAdmin();
+  if (b.dataset.m === 'logout') fbAuth.signOut(); });
+
+/* ================= вход и регистрация ================= */
+const AERR = { 'auth/invalid-email':'e_invalid_email', 'auth/email-already-in-use':'e_in_use', 'auth/weak-password':'e_weak', 'auth/invalid-credential':'e_cred',
+  'auth/wrong-password':'e_cred', 'auth/user-not-found':'e_no_user', 'auth/missing-password':'e_no_pass', 'auth/too-many-requests':'e_many',
+  'auth/network-request-failed':'e_net', 'auth/unauthorized-domain':'e_domain', 'auth/operation-not-allowed':'e_disabled' };
+const errText = err => AERR[err && err.code] ? t(AERR[err.code]) : t('e_other', { c:(err && (err.code || err.message)) || '?' });
+let mode = 'login', registering = false, verifyTimer = null, resendAt = 0, aMsg = '', aOk = '';
+const field = (id, key, type, ac, extra) => `<label class="f">${esc(t(key))}<input id="${id}" type="${type}" autocomplete="${ac}" ${extra||''}></label>`;
+function renderAuth(keep){
+  const vals = {}; if (keep) document.querySelectorAll('#abox input').forEach(i => vals[i.id] = i.value);
+  const u = fbAuth && fbAuth.currentUser, email = u ? u.email : '';
+  const head = (h, p) => `<div class="logo"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="var(--acc)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6.5A2.5 2.5 0 0 0 4 21.5 2.5 2.5 0 0 0 6.5 24H19"/><path d="M9 7h6"/></svg></div><h2>${esc(h)}</h2><p>${esc(p)}</p>`;
+  const msg = `<div class="err" id="aerr" role="alert">${esc(aMsg)}</div>${aOk?`<div class="okmsg">${esc(aOk)}</div>`:''}`;
+  let html = '';
+  if (mode === 'login') html = `<form id="af" novalidate>${head(t('a_login_h'), t('a_login_p'))}${field('ae','a_email','email','email')}${field('aw','a_pass','password','current-password')}${msg}
+    <button class="btn" type="submit" id="ab">${esc(t('a_login_btn'))}</button>
+    <div class="links"><button type="button" class="lk" data-go="register">${esc(t('a_to_reg'))}</button><button type="button" class="lk" data-go="forgot">${esc(t('a_forgot'))}</button></div></form>`;
+  if (mode === 'register') html = `<form id="af" novalidate>${head(t('a_reg_h'), t('a_reg_p'))}${field('an','a_nick','text','username','maxlength="20" autocapitalize="off" spellcheck="false"')}<div class="hint" id="nh"></div>
+    ${field('ae','a_email','email','email')}${field('aw','a_pass','password','new-password')}${field('aw2','a_pass2','password','new-password')}${msg}
+    <button class="btn" type="submit" id="ab">${esc(t('a_reg_btn'))}</button>
+    <div class="links"><button type="button" class="lk" data-go="login">${esc(t('a_to_login'))}</button></div></form>`;
+  if (mode === 'forgot') html = `<form id="af" novalidate>${head(t('a_forgot_h'), t('a_forgot_p'))}${field('ae','a_email','email','email')}${msg}
+    <button class="btn" type="submit" id="ab">${esc(t('a_forgot_btn'))}</button>
+    <div class="links"><button type="button" class="lk" data-go="login">${esc(t('a_back'))}</button></div></form>`;
+  if (mode === 'verify') { const wait = Math.max(0, Math.ceil((resendAt - Date.now())/1000));
+    html = `<div>${head(t('a_verify_h'), t('a_verify_p', { e:email }))}${msg}
+    <button class="btn" type="button" id="vcheck">${esc(t('a_verify_check'))}</button>
+    <div class="links"><button type="button" class="lk" id="vresend" ${wait?'disabled':''}>${esc(wait ? t('a_resend_wait',{s:wait}) : t('a_resend'))}</button><button type="button" class="lk" id="alogout">${esc(t('a_logout'))}</button></div></div>`; }
+  if (mode === 'nick') html = `<form id="af" novalidate>${head(t('a_nick_h'), t('a_nick_p'))}${field('an','a_nick','text','username','maxlength="20" autocapitalize="off" spellcheck="false"')}<div class="hint" id="nh"></div>${msg}
+    <button class="btn" type="submit" id="ab">${esc(t('a_nick_btn'))}</button>
+    <div class="links"><button type="button" class="lk" id="alogout">${esc(t('a_logout'))}</button></div></form>`;
+  if (mode === 'banned') html = `<div>${head(t('a_banned_h'), t('a_banned_p'))}<button class="btn" type="button" id="alogout">${esc(t('a_logout'))}</button></div>`;
+  $('abox').innerHTML = html;
+  for (const [k,v] of Object.entries(vals)) if ($(k)) $(k).value = v;
+  if ($('an')) { $('an').addEventListener('input', () => checkNick($('an'), $('nh'))); if ($('an').value) checkNick($('an'), $('nh')); }
+  if ($('alogout')) $('alogout').onclick = () => fbAuth.signOut();
+  if ($('vcheck')) $('vcheck').onclick = () => checkVerified(true);
+  if ($('vresend')) $('vresend').onclick = resend;
+  if ($('af')) $('af').addEventListener('submit', onAuthSubmit);
+}
+function showAuth(m){ if (m) { mode = m; aMsg = ''; aOk = ''; } $('auth').hidden = false; renderAuth(true); }
+$('abox').addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) { mode = g.dataset.go; aMsg = ''; aOk = ''; renderAuth(true); } });
+
+let nickTimer = null, nickState = {};
+function checkNick(inp, hint, own){
+  const v = inp.value.trim().toLowerCase(); clearTimeout(nickTimer); nickState = { v, ok:false };
+  if (own && v === own) { hint.className = 'hint'; hint.textContent = ''; nickState.ok = true; return; }
+  if (!v) { hint.className = 'hint'; hint.textContent = ''; return; }
+  if (!NICK_RE.test(v)) { hint.className = 'hint bad'; hint.textContent = t('nick_bad'); return; }
+  hint.className = 'hint'; hint.textContent = t('nick_checking');
+  nickTimer = setTimeout(async () => {
+    try { const d = await fs.collection('nicknames').doc(v).get(); if (nickState.v !== v) return;
+      nickState.ok = !d.exists; hint.className = 'hint ' + (d.exists ? 'bad' : 'ok'); hint.textContent = t(d.exists ? 'nick_taken' : 'nick_free'); }
+    catch(e) { hint.className = 'hint'; hint.textContent = ''; }
+  }, 450);
+}
+async function nickFree(n){ const d = await fs.collection('nicknames').doc(n).get(); return !d.exists; }
+async function claimNick(user, nick){
+  const b = fs.batch();
+  b.set(fs.collection('nicknames').doc(nick), { uid:user.uid });
+  b.set(fs.collection('users').doc(user.uid), { nick, bio:'', avatar:'', createdAt:Date.now(), stats:{ read:0, reading:0, want:0, pages:0, avg:0 } });
+  await b.commit();
+  fs.collection('private').doc(user.uid).set({ email:user.email }).catch(()=>{});
+}
+async function sendVerify(user){
+  try { await user.sendEmailVerification({ url: location.origin + '/' }); } catch(e) { await user.sendEmailVerification(); }
+  resendAt = Date.now() + 60000;
+}
+async function resend(){
+  if (Date.now() < resendAt) return;
+  try { await sendVerify(fbAuth.currentUser); aMsg = ''; aOk = t('a_resent'); } catch(e) { aMsg = errText(e); aOk = ''; }
+  renderAuth(); tickResend();
+}
+function tickResend(){ clearInterval(tickResend.i); tickResend.i = setInterval(() => { if (mode !== 'verify') return clearInterval(tickResend.i);
+  const b = $('vresend'); if (!b) return; const w = Math.max(0, Math.ceil((resendAt - Date.now())/1000));
+  b.disabled = !!w; b.textContent = w ? t('a_resend_wait',{s:w}) : t('a_resend'); if (!w) clearInterval(tickResend.i); }, 1000); }
+async function checkVerified(manual){
+  const u = fbAuth.currentUser; if (!u) return;
+  try { await u.reload(); } catch(e) { return; }
+  if (fbAuth.currentUser.emailVerified) { clearInterval(verifyTimer); await fbAuth.currentUser.getIdToken(true); handleUser(fbAuth.currentUser); }
+  else if (manual) { aMsg = t('a_not_yet'); aOk = ''; renderAuth(); }
+}
+async function onAuthSubmit(e){
+  e.preventDefault(); aMsg = ''; aOk = '';
+  const btn = $('ab'), em = $('ae') ? $('ae').value.trim() : '', pw = $('aw') ? $('aw').value : '';
+  const setErr = m => { $('aerr').textContent = m; };
+  btn.disabled = true;
+  try {
+    if (mode === 'login') await fbAuth.signInWithEmailAndPassword(em, pw);
+    if (mode === 'forgot') {
+      if (!em) { setErr(t('a_need_email')); btn.disabled = false; return; }
+      try { await fbAuth.sendPasswordResetEmail(em, { url: location.origin + '/' }); } catch(err) { if (err.code === 'auth/invalid-email') throw err; await fbAuth.sendPasswordResetEmail(em); }
+      aOk = t('a_forgot_sent', { e:em }); renderAuth(true); return;
+    }
+    if (mode === 'register' || mode === 'nick') {
+      const nick = $('an').value.trim().toLowerCase();
+      if (!NICK_RE.test(nick)) { setErr(t('nick_bad')); btn.disabled = false; return; }
+      if (mode === 'register' && pw !== $('aw2').value) { setErr(t('pass_mismatch')); btn.disabled = false; return; }
+      if (!(await nickFree(nick))) { setErr(t('nick_taken')); btn.disabled = false; return; }
+      if (mode === 'register') {
+        registering = true;
+        const cred = await fbAuth.createUserWithEmailAndPassword(em, pw);
+        try { await claimNick(cred.user, nick); } catch(err) { registering = false; mode = 'nick'; aMsg = t('nick_taken'); renderAuth(); return; }
+        try { await sendVerify(cred.user); } catch(err) {}
+        registering = false; handleUser(cred.user);
+      } else {
+        await claimNick(fbAuth.currentUser, nick); handleUser(fbAuth.currentUser);
+      }
+    }
+  } catch(err) { registering = false; setErr(errText(err)); }
+  if ($('ab')) $('ab').disabled = false;
+}
+
+/* ================= после входа ================= */
+async function handleUser(u){
+  clearInterval(verifyTimer);
+  if (unsubMe) { unsubMe(); unsubMe = null; }
+  if (!u) { if (unsubBooks) { unsubBooks(); unsubBooks = null; } uid = null; me = null; db = { books:{} }; loading = true; renderAll(); renderMe(); showAuth('login'); return; }
+  let snap; try { snap = await fs.collection('users').doc(u.uid).get(); } catch(e) { aMsg = t('e_net'); showAuth(); return; }
+  if (!snap.exists) { showAuth('nick'); return; }
+  me = snap.data();
+  if (me.banned) { showAuth('banned'); return; }
+  if (!u.emailVerified) { showAuth('verify'); tickResend(); verifyTimer = setInterval(() => checkVerified(false), 5000); return; }
+  enterApp(u);
+}
+function enterApp(u){
+  $('auth').hidden = true; uid = u.uid; renderMe();
+  fs.collection('private').doc(uid).set({ email:u.email }).catch(()=>{});
+  unsubMe = fs.collection('users').doc(uid).onSnapshot(s => { if (!s.exists) return; me = s.data(); renderMe(); renderFoot(); if (me.banned) showAuth('banned'); }, () => {});
+  if (unsubBooks) { unsubBooks(); unsubBooks = null; }
+  loading = true;
+  try { const raw = store.get(KEY+':'+uid); if (raw) { db = JSON.parse(raw); if (!db.books) db.books = {}; loading = false; } else db = { books:{} }; } catch(e) { db = { books:{} }; }
+  renderAll();
+  libDoc().get().then(m => { const th = m.exists && m.data().theme; if (th && th.id) { theme = th; store.set(KEY+':theme', JSON.stringify(th)); applyTheme(); } }).catch(()=>{});
+  let first = true;
+  unsubBooks = libDoc().collection('books').onSnapshot(snap => {
+    const bs = {}; snap.forEach(d => { bs[d.id] = d.data(); });
+    if (first) { first = false;
+      let old = {}; try { old = (JSON.parse(store.get(KEY)||'{}').books) || {}; } catch(e) {}
+      const moved = Object.values(old).filter(b => b && b.id && !bs[b.id]);
+      if (snap.empty && moved.length) { moved.forEach(b => { bs[b.id] = b; libDoc().collection('books').doc(String(b.id)).set(clean(b)).catch(fail); }); store.del(KEY); }
+    }
+    db.books = bs; loading = false; cache(); renderAll(); syncStats(); if (lastResults.length) renderResults();
+  }, () => { loading = false; renderAll(); toast(t('t_loadfail')); });
+}
+
+/* ================= профиль ================= */
+async function findProfile(nick){
+  const n = await fs.collection('nicknames').doc(nick).get(); if (!n.exists) return null;
+  const id = n.data().uid, p = await fs.collection('users').doc(id).get();
+  return p.exists ? Object.assign({ uid:id }, p.data()) : null;
+}
+async function openProfile(nick){
+  dlg.dataset.kind = 'profile';
+  dlg.innerHTML = `<div class="prof"><p class="note"><span class="spin"></span></p></div>`; if (!dlg.open) dlg.showModal();
+  let p = null; try { p = await findProfile(String(nick).toLowerCase()); } catch(e) {}
+  if (!p) { dlg.innerHTML = `<div class="prof" style="position:relative"><button class="x" type="button" onclick="this.closest('dialog').close()">×</button><h2>${esc(t('p_notfound'))}</h2></div>`; return; }
+  const own = p.uid === uid, s = p.stats || {};
+  const joined = p.createdAt ? new Date(p.createdAt).toLocaleDateString(t('_locale'), { month:'long', year:'numeric' }) : '';
+  dlg.innerHTML = `<div class="prof" style="position:relative"><button class="x" type="button" data-p="close" aria-label="${esc(t('close'))}">×</button>
+    ${ava(p,'xl')}<h2>@${esc(p.nick)}${p.role==='admin'?`<span class="badge">${esc(t('ad_admin'))}</span>`:''}</h2>
+    ${joined?`<p class="note" style="margin:6px 0 0">${esc(t('p_joined',{d:joined}))}</p>`:''}
+    ${p.bio?`<p class="bio">${esc(p.bio)}</p>`:''}
+    <div class="stats">${statTiles(s)}</div>
+    <div class="acts">${own?`<button class="btn" type="button" data-p="edit">${esc(t('p_edit'))}</button>`:''}<button class="btn ghost" type="button" data-p="link">${esc(t('p_link'))}</button></div></div>`;
+  dlg.querySelector('[data-p=close]').onclick = () => dlg.close();
+  dlg.querySelector('[data-p=link]').onclick = async () => { const url = location.origin + location.pathname + '#@' + p.nick;
+    try { await navigator.clipboard.writeText(url); toast(t('p_copied')); } catch(e) { toast(url); } };
+  if (own) dlg.querySelector('[data-p=edit]').onclick = openEdit;
+}
+function resizeImage(file){
+  return new Promise((res, rej) => { const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => { const S = 192, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d');
+      const m = Math.min(img.width, img.height); x.drawImage(img, (img.width-m)/2, (img.height-m)/2, m, m, 0, 0, S, S);
+      URL.revokeObjectURL(url); const d = c.toDataURL('image/jpeg', .82); d.length < 140000 ? res(d) : rej(); };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(); }; img.src = url; });
+}
+function openEdit(){
+  dlg.dataset.kind = 'edit'; let avatar = me.avatar || '';
+  dlg.innerHTML = `<form class="pedit" id="pf" style="position:relative" novalidate><button class="x" type="button" data-p="close" aria-label="${esc(t('close'))}">×</button>
+    <h2 style="font-size:26px;margin-bottom:18px">${esc(t('p_edit'))}</h2>
+    <div class="row"><span id="pav">${ava({ nick:me.nick, avatar },'xl')}</span><div style="display:flex;flex-direction:column;gap:8px">
+      <button class="btn ghost" type="button" data-p="pick">${esc(t('p_avatar'))}</button><button class="btn ghost" type="button" data-p="rm">${esc(t('p_avatar_rm'))}</button>
+      <input type="file" id="pfile" accept="image/*" hidden></div></div>
+    <label class="f">${esc(t('a_nick'))}<input id="pn" maxlength="20" autocapitalize="off" spellcheck="false" value="${esc(me.nick)}"></label><div class="hint" id="pnh"></div>
+    <label class="f">${esc(t('p_bio'))}<textarea id="pb" rows="4" maxlength="300" placeholder="${esc(t('p_bio_ph'))}">${esc(me.bio||'')}</textarea></label><div class="count" id="pbc"></div>
+    <div class="err" id="perr" role="alert"></div>
+    <button class="btn" type="submit" style="width:100%">${esc(t('save'))}</button></form>`;
+  const cnt = () => $('pbc').textContent = $('pb').value.length + ' / 300'; cnt(); $('pb').addEventListener('input', cnt);
+  $('pn').addEventListener('input', () => checkNick($('pn'), $('pnh'), me.nick));
+  dlg.querySelector('[data-p=close]').onclick = () => dlg.close();
+  dlg.querySelector('[data-p=pick]').onclick = () => $('pfile').click();
+  dlg.querySelector('[data-p=rm]').onclick = () => { avatar = ''; $('pav').innerHTML = ava({ nick:me.nick, avatar },'xl'); };
+  $('pfile').onchange = async e => { const f = e.target.files[0]; if (!f) return;
+    try { avatar = await resizeImage(f); $('pav').innerHTML = ava({ nick:me.nick, avatar },'xl'); } catch(err) { toast(t('p_badimg')); } e.target.value = ''; };
+  $('pf').addEventListener('submit', async e => { e.preventDefault();
+    const nick = $('pn').value.trim().toLowerCase(), bio = $('pb').value.trim().slice(0,300), btn = $('pf').querySelector('[type=submit]');
+    if (!NICK_RE.test(nick)) { $('perr').textContent = t('nick_bad'); return; }
+    btn.disabled = true;
+    try {
+      const ref = fs.collection('users').doc(uid);
+      if (nick !== me.nick) {
+        if (!(await nickFree(nick))) { $('perr').textContent = t('nick_taken'); btn.disabled = false; return; }
+        const b = fs.batch(), old = me.nick;
+        b.set(fs.collection('nicknames').doc(nick), { uid }); b.update(ref, { nick, bio, avatar }); b.delete(fs.collection('nicknames').doc(old));
+        await b.commit(); toast(t('p_nick_changed'));
+      } else { await ref.update({ bio, avatar }); toast(t('p_saved')); }
+      Object.assign(me, { nick, bio, avatar }); renderMe(); renderFoot(); openProfile(nick);
+    } catch(err) { $('perr').textContent = t('t_savefail'); btn.disabled = false; }
+  });
+}
+function routeHash(){ const h = decodeURIComponent(location.hash || ''); if (h.startsWith('#@') && fs) openProfile(h.slice(2)); }
+window.addEventListener('hashchange', routeHash);
+
+/* ================= админка ================= */
+let adminUsers = [];
+async function openAdmin(){
+  if (!me || me.role !== 'admin') return;
+  dlg.dataset.kind = 'admin';
+  dlg.innerHTML = `<div class="adm" style="position:relative"><button class="x" type="button" onclick="this.closest('dialog').close()" aria-label="${esc(t('close'))}">×</button>
+    <h2>${esc(t('ad_title'))}</h2><p class="note" id="adsub"><span class="spin"></span></p>
+    <div class="tools"><input id="adq" type="search" placeholder="${esc(t('ad_search'))}" aria-label="${esc(t('ad_search'))}"></div><div class="ulist" id="ul"></div></div>`;
+  if (!dlg.open) dlg.showModal();
+  try { const s = await fs.collection('users').orderBy('createdAt','desc').limit(1000).get(); adminUsers = s.docs.map(d => Object.assign({ uid:d.id }, d.data())); }
+  catch(e) { $('adsub').textContent = t('ad_err'); return; }
+  $('adsub').textContent = t('ad_sub', { n:adminUsers.length, r:adminUsers.reduce((x,u)=>x+((u.stats&&u.stats.read)||0),0) });
+  $('adq').addEventListener('input', drawUsers); drawUsers();
+}
+function drawUsers(){
+  const q = ($('adq').value||'').trim().toLowerCase();
+  const list = adminUsers.filter(u => !q || String(u.nick||'').includes(q));
+  $('ul').innerHTML = list.map(u => { const s = u.stats || {}, d = u.createdAt ? new Date(u.createdAt).toLocaleDateString(t('_locale')) : '';
+    return `<div class="urow" data-u="${esc(u.uid)}">${ava(u,'md')}<div><b>@${esc(u.nick)}${u.role==='admin'?`<span class="badge">${esc(t('ad_admin'))}</span>`:''}${u.banned?`<span class="badge">${esc(t('ad_banned'))}</span>`:''}</b>
+      <small>${esc(d)} · ${esc(t('ad_stats',{ r:s.read||0, c:s.reading||0, w:s.want||0 }))}</small></div>
+      <div class="ua"><button type="button" data-ad="view">${esc(t('p_view'))}</button><button type="button" data-ad="books">${esc(t('ad_books'))}</button>
+      ${u.uid!==uid?`<button type="button" data-ad="ban">${esc(t(u.banned?'ad_unban':'ad_ban'))}</button><button type="button" class="danger" data-ad="del">${esc(t('ad_del'))}</button>`:''}</div></div>`; }).join('') || `<div class="empty">—</div>`;
+}
+dlg.addEventListener('click', async e => {
+  if (dlg.dataset.kind !== 'admin') return;
+  const b = e.target.closest('[data-ad]'); if (!b) return;
+  const row = b.closest('[data-u]'), u = adminUsers.find(x => x.uid === row.dataset.u); if (!u) return;
+  const act = b.dataset.ad;
+  if (act === 'view') { openProfile(u.nick); return; }
+  if (act === 'books') {
+    const open = row.querySelector('.ubooks'); if (open) { open.remove(); return; }
+    const box = document.createElement('div'); box.className = 'ubooks'; box.innerHTML = '<span class="spin"></span>'; row.appendChild(box);
+    try { const s = await fs.collection('libraries').doc(u.uid).collection('books').get();
+      box.innerHTML = s.empty ? esc(t('ad_none')) : '<ul>' + s.docs.map(d => { const x = d.data(); return `<li>${esc(x.title)}${x.authors?' — '+esc(x.authors):''} · ${esc(t('sh_'+x.status))}${x.rating?' · '+starStr(x.rating):''}</li>`; }).join('') + '</ul>'; }
+    catch(err) { box.textContent = t('ad_err'); }
+    return;
+  }
+  if (act === 'ban') {
+    try { await fs.collection('users').doc(u.uid).update({ banned: !u.banned }); u.banned = !u.banned; drawUsers(); } catch(err) { toast(t('ad_err')); }
+    return;
+  }
+  if (act === 'del') {
+    const ua = row.querySelector('.ua');
+    ua.innerHTML = `<small style="flex-basis:100%;text-align:right">${esc(t('ad_del_q',{ n:u.nick }))}</small><button type="button" data-ad="del2" class="danger">${esc(t('yes'))}</button><button type="button" data-ad="cancel">${esc(t('cancel'))}</button>`;
+    return;
+  }
+  if (act === 'cancel') { drawUsers(); return; }
+  if (act === 'del2') {
+    try { const bt = fs.batch(); bt.delete(fs.collection('users').doc(u.uid)); bt.delete(fs.collection('nicknames').doc(u.nick)); await bt.commit();
+      adminUsers = adminUsers.filter(x => x.uid !== u.uid); drawUsers(); toast(t('ad_deleted')); } catch(err) { toast(t('ad_err')); }
+  }
+});
+
+/* ================= запуск ================= */
+applyStatic(); applyTheme();
+if (cloud) {
+  firebase.initializeApp(window.FIREBASE_CONFIG);
+  fbAuth = firebase.auth(); fs = firebase.firestore(); fbAuth.languageCode = lang === 'ky' ? 'ru' : lang;
+  loading = true; renderAll();
+  fbAuth.onAuthStateChanged(u => { if (!registering) handleUser(u); });
+  routeHash();
+} else {
+  try { const raw = store.get(KEY); if (raw) db = Object.assign(db, JSON.parse(raw)); } catch(e) {}
+  renderAll();
+}
+}
