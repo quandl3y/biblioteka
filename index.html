@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Моя библиотека</title>
+<title>TyunBooks</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -150,7 +150,7 @@ footer .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
   <div class="wrap">
     <div class="top">
       <div>
-        <h1 id="title" contenteditable="true" spellcheck="false" title="Нажми, чтобы переименовать">Моя библиотека</h1>
+        <h1 id="title" contenteditable="true" spellcheck="false" title="Нажми, чтобы переименовать">TyunBooks</h1>
         <p class="sub">Прочитанные, любимые и те, что ждут своей очереди</p>
       </div>
       <div class="stats" id="stats"></div>
@@ -248,7 +248,7 @@ const hash = s => { let h = 0; for (const c of String(s)) h = (h*31 + c.charCode
 const plural = (n, a, b, c) => { const m = n%10, h = n%100; return m===1&&h!==11 ? a : m>=2&&m<=4&&(h<10||h>=20) ? b : c; };
 const $ = id => document.getElementById(id);
 
-let db = { name:'Моя библиотека', books:{} };
+let db = { name:'TyunBooks', books:{} };
 let uid = null, fs = null, unsub = null, loading = false;
 const cache = () => { try { localStorage.setItem(uid ? KEY+':'+uid : KEY, JSON.stringify(db)); } catch(e) {} };
 const fail = () => toast('Не получилось сохранить. Проверь интернет');
@@ -428,6 +428,7 @@ $('addman').addEventListener('click', () => {
 /* ---------- отрисовка ---------- */
 function books(){ return Object.values(db.books); }
 function renderTop(){
+  if (!db.name || db.name === 'Моя библиотека') db.name = 'TyunBooks';
   $('title').textContent = db.name;
   document.title = db.name;
   const all = books();
@@ -469,7 +470,7 @@ $('filter').addEventListener('input', renderMine);
 $('sort').addEventListener('change', renderMine);
 $('mine').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b && db.books[b.dataset.id]) openBook(db.books[b.dataset.id]); });
 $('shelf').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b && db.books[b.dataset.id]) openBook(db.books[b.dataset.id]); });
-$('title').addEventListener('blur', () => { const v = $('title').textContent.trim().slice(0,60); db.name = v || 'Моя библиотека'; putMeta(); renderTop(); });
+$('title').addEventListener('blur', () => { const v = $('title').textContent.trim().slice(0,60); db.name = v || 'TyunBooks'; putMeta(); renderTop(); });
 $('title').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('title').blur(); } });
 
 /* ---------- резервная копия ---------- */
@@ -516,9 +517,9 @@ if (FIREBASE_CONFIG && window.firebase) {
     $('ab').disabled = false; });
   auth.onAuthStateChanged(async u => {
     if (unsub) { unsub(); unsub = null; }
-    if (!u) { uid = null; db = { name:'Моя библиотека', books:{} }; loading = true; renderAll(); authMode(); $('auth').hidden = false; $('acct').textContent = ''; return; }
+    if (!u) { uid = null; db = { name:'TyunBooks', books:{} }; loading = true; renderAll(); authMode(); $('auth').hidden = false; $('acct').textContent = ''; return; }
     $('auth').hidden = true; uid = u.uid; loading = true;
-    try { const raw = localStorage.getItem(KEY+':'+uid); db = raw ? JSON.parse(raw) : { name:'Моя библиотека', books:{} }; if (raw) loading = false; } catch(e) { db = { name:'Моя библиотека', books:{} }; }
+    try { const raw = localStorage.getItem(KEY+':'+uid); db = raw ? JSON.parse(raw) : { name:'TyunBooks', books:{} }; if (raw) loading = false; } catch(e) { db = { name:'TyunBooks', books:{} }; }
     renderAll();
     $('acct').innerHTML = `Всё сохраняется в твоём аккаунте <b>${esc(u.email)}</b><button type="button" class="lk" id="out">Выйти</button>`;
     $('out').onclick = () => auth.signOut();
