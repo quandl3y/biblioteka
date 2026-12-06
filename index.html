@@ -28,7 +28,6 @@ button{cursor:pointer}
 .hero{padding:clamp(28px,5vw,56px) 0 8px}
 .top{display:flex;flex-wrap:wrap;gap:20px 40px;align-items:flex-end;justify-content:space-between}
 .hero h1{font-size:clamp(34px,5vw,50px);font-weight:800;outline:none;border-radius:8px;letter-spacing:-.03em}
-.hero h1:hover{background:var(--soft)}
 .sub{color:var(--mute);margin:8px 0 0}
 .stats{display:flex;flex-wrap:wrap;gap:10px}
 .stat{background:var(--soft);border-radius:16px;padding:12px 18px;min-width:110px}
@@ -150,7 +149,7 @@ footer .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
   <div class="wrap">
     <div class="top">
       <div>
-        <h1 id="title" contenteditable="true" spellcheck="false" title="Нажми, чтобы переименовать">TyunBooks</h1>
+        <h1 id="title">TyunBooks</h1>
         <p class="sub">Прочитанные, любимые и те, что ждут своей очереди</p>
       </div>
       <div class="stats" id="stats"></div>
@@ -428,9 +427,6 @@ $('addman').addEventListener('click', () => {
 /* ---------- отрисовка ---------- */
 function books(){ return Object.values(db.books); }
 function renderTop(){
-  if (!db.name || db.name === 'Моя библиотека') db.name = 'TyunBooks';
-  $('title').textContent = db.name;
-  document.title = db.name;
   const all = books();
   const read = all.filter(b=>b.status==='read');
   const rated = read.filter(b=>b.rating), avg = rated.length ? (rated.reduce((s,b)=>s+b.rating,0)/rated.length).toFixed(1) : '—';
@@ -470,8 +466,6 @@ $('filter').addEventListener('input', renderMine);
 $('sort').addEventListener('change', renderMine);
 $('mine').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b && db.books[b.dataset.id]) openBook(db.books[b.dataset.id]); });
 $('shelf').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b && db.books[b.dataset.id]) openBook(db.books[b.dataset.id]); });
-$('title').addEventListener('blur', () => { const v = $('title').textContent.trim().slice(0,60); db.name = v || 'TyunBooks'; putMeta(); renderTop(); });
-$('title').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('title').blur(); } });
 
 /* ---------- резервная копия ---------- */
 $('exp').addEventListener('click', () => {
