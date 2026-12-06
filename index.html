@@ -14,9 +14,9 @@
    COLOUR and TYPE: белый, мягкий серо-розовый фон блоков, розовый акцент; Onest
    LAYOUT: шапка, поиск, «читаю сейчас», полки сеткой */
 :root{color-scheme:light dark;
---bg:light-dark(#ffffff,#121014);--ink:light-dark(#17151a,#f3f0f4);--mute:light-dark(#8a8490,#9a93a0);
---soft:light-dark(#f7f3f5,#1d1a20);--line:light-dark(#efe9ec,#2a262d);--card:light-dark(#f7f3f5,#1d1a20);
---acc:#e8507a;--acc2:light-dark(#fde8ee,#3a1d27);--gold:#f5b301;--plum2:#17151a}
+--bg:light-dark(#ffffff,#121014);--ink:light-dark(#17151a,#f3f0f4);--acc:#e8507a;--gold:#f5b301;--onacc:#fff;
+--mute:color-mix(in srgb,var(--ink) 52%,var(--bg));--soft:color-mix(in srgb,var(--ink) 5%,var(--bg));
+--line:color-mix(in srgb,var(--ink) 11%,var(--bg));--card:var(--soft);--acc2:color-mix(in srgb,var(--acc) 16%,var(--bg))}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Onest,system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
@@ -51,7 +51,7 @@ button{cursor:pointer}
 .sform input{flex:1;height:52px;border:0;border-radius:16px;padding:0 18px;background:var(--soft);font-size:16px}
 .sform input:focus{outline:2px solid var(--acc)}
 .btn{height:44px;padding:0 18px;border-radius:14px;border:0;background:var(--ink);color:var(--bg);font-weight:600}
-.sform .btn{height:52px;padding:0 22px;background:var(--acc);color:#fff}
+.sform .btn{height:52px;padding:0 22px;background:var(--acc);color:var(--onacc)}
 .btn.ghost{background:var(--soft);color:var(--ink)}
 section.band{padding:26px 0 8px}
 .head{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;margin-bottom:16px}
@@ -76,7 +76,7 @@ section.band{padding:26px 0 8px}
 .stars{color:var(--gold);letter-spacing:1px;font-size:14px}
 .res .acts{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
 .res .acts button{height:32px;padding:0 10px;font-size:12px;border-radius:99px;border:0;background:var(--soft);font-weight:600}
-.res .acts button.on{background:var(--acc);color:#fff}
+.res .acts button.on{background:var(--acc);color:var(--onacc)}
 .empty{padding:44px 20px;text-align:center;color:var(--mute);background:var(--soft);border-radius:20px}
 .spin{display:inline-block;width:18px;height:18px;border:3px solid var(--line);border-top-color:var(--acc);border-radius:50%;animation:r 1s linear infinite;vertical-align:-4px;margin-right:8px}
 @keyframes r{to{transform:rotate(1turn)}}
@@ -90,7 +90,7 @@ dialog::backdrop{background:#0006;backdrop-filter:blur(4px)}
 .desc{font-size:15px;max-height:170px;overflow:auto;margin:0 0 16px;color:var(--mute)}
 .seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:14px}
 .seg button{height:44px;border-radius:12px;border:0;background:var(--soft);font-weight:600;font-size:14px}
-.seg button[aria-pressed=true]{background:var(--acc);color:#fff}
+.seg button[aria-pressed=true]{background:var(--acc);color:var(--onacc)}
 .rate{display:flex;align-items:center;gap:2px;margin-bottom:14px}
 .rate button{width:44px;height:44px;border:0;background:none;font-size:30px;color:var(--line);padding:0;line-height:1}
 .rate button.on{color:var(--gold)}
@@ -110,11 +110,34 @@ footer .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .abox .logo{width:64px;height:64px;border-radius:18px;background:var(--acc2);display:grid;place-items:center;margin-bottom:18px}
 .abox h2{font-size:30px;font-weight:800;margin-bottom:6px}
 .abox p{color:var(--mute);margin:0 0 22px}
-.abox .btn{width:100%;height:52px;background:var(--acc);color:#fff;margin-top:4px}
+.abox .btn{width:100%;height:52px;background:var(--acc);color:var(--onacc);margin-top:4px}
 .abox .err{color:var(--acc);font-size:14px;min-height:20px;margin:6px 0}
 .links{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:16px}
 .lk{background:none;border:0;padding:6px 0;color:var(--acc);font-weight:600;font-size:14px}
 .acct{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin-bottom:8px}
+/* темы */
+.fab{position:fixed;right:18px;bottom:18px;z-index:15;width:52px;height:52px;border-radius:50%;border:0;background:var(--ink);color:var(--bg);display:grid;place-items:center;box-shadow:0 8px 24px #0004;transition:transform .2s}
+.fab:hover{transform:scale(1.07) rotate(-8deg)}
+.tpanel{position:fixed;right:18px;bottom:82px;z-index:16;width:min(340px,calc(100vw - 36px));background:var(--bg);color:var(--ink);border-radius:22px;padding:18px;box-shadow:0 20px 60px #0005,0 0 0 1px var(--line)}
+.tpanel[hidden]{display:none}
+.tpanel h3{font-size:17px;margin-bottom:12px}
+.sw{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.sw button{border:0;background:none;padding:0;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:12px;font-weight:600}
+.sw i{display:block;width:100%;aspect-ratio:1;border-radius:14px;position:relative;box-shadow:inset 0 0 0 1px #0000001a}
+.sw i::after{content:"";position:absolute;right:18%;bottom:18%;width:34%;height:34%;border-radius:50%;background:var(--a)}
+.sw button[aria-pressed=true] i{outline:3px solid var(--acc);outline-offset:2px}
+.own{display:flex;gap:10px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line);align-items:center;flex-wrap:wrap}
+.own label{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;flex:1}
+.own input{width:44px;height:44px;border:0;border-radius:12px;padding:0;background:none;cursor:pointer}
+.own input::-webkit-color-swatch-wrapper{padding:0}.own input::-webkit-color-swatch{border:1px solid var(--line);border-radius:12px}
+:root[data-skin=neon] .hero h1{text-shadow:0 0 22px color-mix(in srgb,var(--acc) 80%,transparent)}
+:root[data-skin=neon] .stat b{color:var(--acc);text-shadow:0 0 14px var(--acc)}
+:root[data-skin=neon] .sform .btn,:root[data-skin=neon] .abox .btn,:root[data-skin=neon] .seg button[aria-pressed=true]{box-shadow:0 0 20px color-mix(in srgb,var(--acc) 70%,transparent)}
+:root[data-skin=neon] .card .cv{box-shadow:0 0 0 1px color-mix(in srgb,var(--acc) 55%,transparent),0 0 24px color-mix(in srgb,var(--acc) 30%,transparent)}
+:root[data-skin=neon] .tabs button[aria-pressed=true]{background:var(--acc);color:var(--onacc);box-shadow:0 0 16px var(--acc)}
+:root[data-skin=neon] .now{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 35%,transparent)}
+:root[data-skin=neon] .stars{color:#2ef2ff;text-shadow:0 0 8px #2ef2ff}
+:root[data-skin=mini] .cv,:root[data-skin=mini] .now,:root[data-skin=mini] .stat,:root[data-skin=mini] .btn,:root[data-skin=mini] .sform input,:root[data-skin=mini] .tabs button{border-radius:4px}
 @media(max-width:600px){
 .dl{grid-template-columns:1fr;padding:22px}.dl .cv{max-width:150px}
 .grid{grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:20px 12px}
@@ -193,6 +216,12 @@ footer .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 
 <dialog id="dlg"></dialog>
 <div class="toast" id="toast" role="status"></div>
+<button class="fab" id="fab" type="button" aria-label="Оформление" aria-expanded="false"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4 4h-2a2 2 0 0 0-1.5 3.3A1.7 1.7 0 0 1 12 22z"/><circle cx="7.5" cy="10.5" r="1.3" fill="currentColor"/><circle cx="11" cy="6.5" r="1.3" fill="currentColor"/><circle cx="16" cy="8" r="1.3" fill="currentColor"/></svg></button>
+<div class="tpanel" id="tpanel" hidden>
+  <h3>Оформление</h3>
+  <div class="sw" id="sw"></div>
+  <div class="own"><label>Фон <input type="color" id="cbg"></label><label>Акцент <input type="color" id="cacc"></label></div>
+</div>
 
 <script>
 /* Настройки Firebase. Пока здесь null, книги хранятся только в браузере. */
@@ -227,9 +256,39 @@ const userDoc = () => fs.collection('libraries').doc(uid);
 const clean = b => { const o = {}; for (const k of ['id','title','authors','year','pages','cover','desc','cats','status','rating','fav','added','started','finished','note']) if (b[k] !== undefined) o[k] = b[k]; o.desc = String(o.desc||'').slice(0,1500); return o; };
 function putBook(b){ db.books[b.id] = b; cache(); if (uid) userDoc().collection('books').doc(b.id).set(clean(b)).catch(fail); }
 function dropBook(id){ delete db.books[id]; cache(); if (uid) userDoc().collection('books').doc(id).delete().catch(fail); }
-function putMeta(){ cache(); if (uid) userDoc().set({ name: db.name }, { merge: true }).catch(fail); }
+function putMeta(){ cache(); if (uid) userDoc().set({ name: db.name, theme }, { merge: true }).catch(fail); }
 
 let tab = 'all', lastResults = [];
+
+/* ---------- темы ---------- */
+const THEMES = {
+  soft:{n:'Нежная'}, dark:{n:'Тёмная',bg:'#121014',acc:'#ff6b95'}, neon:{n:'Неон',bg:'#07060d',ink:'#f4eeff',acc:'#ff2bd6',skin:'neon'},
+  pastel:{n:'Пастель',bg:'#fbf7ff',ink:'#2b2340',acc:'#9b7bea'}, mini:{n:'Минимал',bg:'#ffffff',ink:'#000000',acc:'#111111',skin:'mini'},
+  coffee:{n:'Кофе',bg:'#f8f2ec',ink:'#2a1f18',acc:'#b5653a'}, ocean:{n:'Океан',bg:'#0b1622',ink:'#e8f1fa',acc:'#3fbfff'}, cyber:{n:'Кибер',bg:'#0a0f0a',ink:'#e6ffe9',acc:'#c6ff2e',skin:'neon'}
+};
+const lum = h => { const n = parseInt(h.slice(1),16), c = [n>>16&255,n>>8&255,n&255].map(v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4}); return .2126*c[0]+.7152*c[1]+.0722*c[2]; };
+const okHex = h => /^#[0-9a-f]{6}$/i.test(h||'');
+let theme = { id:'soft' };
+try { const t = JSON.parse(localStorage.getItem(KEY+':theme')||'null'); if (t && t.id) theme = t; } catch(e) {}
+function applyTheme(){
+  const r = document.documentElement.style, t = theme.id==='custom' ? theme : (THEMES[theme.id]||THEMES.soft);
+  ['--bg','--ink','--acc','--onacc'].forEach(v=>r.removeProperty(v)); r.removeProperty('color-scheme');
+  document.documentElement.dataset.skin = t.skin || '';
+  if (okHex(t.bg)) { const dark = lum(t.bg) < .3; r.setProperty('--bg', t.bg); r.setProperty('--ink', okHex(t.ink) ? t.ink : dark ? '#f3f0f4' : '#17151a'); r.setProperty('color-scheme', dark ? 'dark' : 'light'); }
+  if (okHex(t.acc)) { r.setProperty('--acc', t.acc); r.setProperty('--onacc', lum(t.acc) > .45 ? '#111' : '#fff'); }
+  const cs = getComputedStyle(document.documentElement);
+  $('cbg').value = okHex(t.bg) ? t.bg : (matchMedia('(prefers-color-scheme: dark)').matches ? '#121014' : '#ffffff');
+  $('cacc').value = okHex(t.acc) ? t.acc : '#e8507a';
+  $('sw').innerHTML = Object.entries(THEMES).map(([k,v])=>`<button type="button" data-th="${k}" aria-pressed="${theme.id===k}"><i style="background:${v.bg||'#ffffff'};--a:${v.acc||'#e8507a'}"></i>${v.n}</button>`).join('');
+}
+function setTheme(t){ theme = t; try { localStorage.setItem(KEY+':theme', JSON.stringify(t)); } catch(e) {} applyTheme(); if (typeof putMeta === 'function' && uid) putMeta(); }
+applyTheme();
+$('fab').addEventListener('click', e => { e.stopPropagation(); const p = $('tpanel'); p.hidden = !p.hidden; $('fab').setAttribute('aria-expanded', !p.hidden); });
+document.addEventListener('click', e => { if (!$('tpanel').hidden && !e.target.closest('#tpanel,#fab')) { $('tpanel').hidden = true; $('fab').setAttribute('aria-expanded', false); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('tpanel').hidden = true; });
+$('sw').addEventListener('click', e => { const b = e.target.closest('[data-th]'); if (b) setTheme({ id:b.dataset.th }); });
+const custom = () => setTheme({ id:'custom', bg:$('cbg').value, acc:$('cacc').value, skin:'' });
+$('cbg').addEventListener('input', custom); $('cacc').addEventListener('input', custom);
 
 function toast(msg){ const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(()=>t.classList.remove('show'), 2400); }
 
@@ -463,7 +522,7 @@ if (FIREBASE_CONFIG && window.firebase) {
     renderAll();
     $('acct').innerHTML = `Всё сохраняется в твоём аккаунте <b>${esc(u.email)}</b><button type="button" class="lk" id="out">Выйти</button>`;
     $('out').onclick = () => auth.signOut();
-    try { const m = await userDoc().get(); if (m.exists && m.data().name) { db.name = String(m.data().name); renderTop(); } else if (!m.exists) putMeta(); } catch(e) {}
+    try { const m = await userDoc().get(); if (m.exists && m.data().name) { db.name = String(m.data().name); const t = m.data().theme; if (t && t.id) { theme = t; try { localStorage.setItem(KEY+':theme', JSON.stringify(t)); } catch(e) {} applyTheme(); } renderTop(); } else if (!m.exists) putMeta(); } catch(e) {}
     let first = true;
     unsub = userDoc().collection('books').onSnapshot(snap => {
       const books = {}; snap.forEach(d => { books[d.id] = d.data(); });
