@@ -41,11 +41,21 @@ function setLang(l){
   if (fbAuth) fbAuth.languageCode = l === 'ky' ? 'ru' : l;
   applyStatic(); applyTheme(); renderAll(); renderMe();
   if (!$('auth').hidden) renderAuth(true);
-  if (lastResults.length) renderResults();
+  if (lastResults.length || lastQ) renderResults(); else searchIdle();
 }
 $('langb').addEventListener('click', e => { e.stopPropagation(); $('menu').hidden = true; const m = $('lmenu'); m.hidden = !m.hidden; $('langb').setAttribute('aria-expanded', !m.hidden); });
 $('lmenu').addEventListener('click', e => { const b = e.target.closest('[data-l]'); if (!b) return; $('lmenu').hidden = true; setLang(b.dataset.l); });
-$('logo').addEventListener('click', e => { e.preventDefault(); window.scrollTo({ top:0, behavior:'smooth' }); });
+let view = 'shelves';
+function searchIdle(){ if (lastQ) return; $('rtitle').textContent = ''; $('rbody').innerHTML = `<div class="empty">${esc(t('search_hint'))}</div>`; }
+function setView(v, noFocus){
+  view = v; $('vshelves').hidden = v !== 'shelves'; $('vsearch').hidden = v !== 'search';
+  document.querySelectorAll('#views [data-v]').forEach(b => b.setAttribute('aria-current', String(b.dataset.v === v)));
+  try { sessionStorage.setItem('tb.view', v); } catch(e) {}
+  window.scrollTo({ top:0 });
+  if (v === 'search' && !noFocus && !lastResults.length && matchMedia('(min-width:701px)').matches) $('q').focus();
+}
+$('views').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) setView(b.dataset.v); });
+$('logo').addEventListener('click', e => { e.preventDefault(); setView('shelves'); });
 $('alang').addEventListener('change', e => setLang(e.target.value));
 
 function toast(msg){ const el = $('toast'); el.textContent = msg; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(()=>el.classList.remove('show'), 2600); }
@@ -261,13 +271,14 @@ function mergeResults(list, q){
 }
 async function doSearch(q){
   const my = ++searchNo;
-  lastQ = q; gNext = 40; $('results').hidden = false; $('rtitle').textContent = t('searching', { q });
+  lastQ = q; gNext = 40; $('q').blur(); $('rtitle').textContent = t('searching', { q });
   $('rbody').innerHTML = `<p class="note"><span class="spin"></span>${esc(t('browsing'))}</p>`;
-  $('results').scrollIntoView({ behavior:'smooth', block:'start' });
+  if (view !== 'search') setView('search', true);
   const none = () => [];
   const [g, gt, o, w] = await Promise.all([searchGoogle(q).catch(none), searchGoogle('intitle:' + q).catch(none),
     searchOL(q).catch(none), searchWiki(q).catch(none)]);
   if (my !== searchNo) return;
+  if (g.length < 30) gNext = -1;
   lastResults = mergeResults(gt.concat(g, o, w), q);
   renderResults();
 }
@@ -291,7 +302,6 @@ function renderResults(){
   }).join('') + '</div>' + (gNext > 0 ? `<div style="text-align:center;margin-top:18px"><button type="button" class="btn ghost" id="rmore">${esc(t('more'))}</button></div>` : '');
 }
 $('sform').addEventListener('submit', e => { e.preventDefault(); const q = $('q').value.trim(); if (q) doSearch(q); });
-$('rclose').addEventListener('click', () => { $('results').hidden = true; });
 $('rbody').addEventListener('click', e => {
   if (e.target.closest('#rmore')) { loadMore(); return; }
   const b = e.target.closest('[data-ri]'); if (!b) return; const src = lastResults[+b.dataset.ri];
@@ -741,6 +751,7 @@ dlg.addEventListener('click', async e => {
 
 /* ================= запуск ================= */
 applyStatic(); applyTheme();
+{ let v0 = 'shelves'; try { v0 = sessionStorage.getItem('tb.view') || 'shelves'; } catch(e) {} setView(v0, true); searchIdle(); }
 if (cloud) {
   firebase.initializeApp(window.FIREBASE_CONFIG);
   fbAuth = firebase.auth(); fs = firebase.firestore(); fbAuth.languageCode = lang === 'ky' ? 'ru' : lang;

@@ -258,3 +258,25 @@ body{padding-bottom:96px}
 /* кнопки окна книги всегда видны (iOS прячет нажатия у нижнего края) */
 .dfoot{position:sticky;bottom:0;z-index:3;background:var(--bg)}
 @media (max-width:700px){ .dfoot{padding-bottom:calc(34px + env(safe-area-inset-bottom))} }
+/* вкладки «Мои полки» / «Поиск книг» */
+.views{display:flex;gap:4px;padding:4px;background:var(--soft);border-radius:16px;margin:0 auto}
+.views button{display:flex;align-items:center;justify-content:center;gap:8px;border:0;background:none;color:var(--mute);font:inherit;font-weight:600;font-size:15px;padding:10px 20px;border-radius:12px;cursor:pointer;transition:background .2s,color .2s}
+.views button:hover{color:var(--ink)}
+.views button[aria-current=true]{background:var(--acc);color:var(--onacc);box-shadow:0 4px 14px color-mix(in srgb,var(--acc) 35%,transparent)}
+:root[data-skin=neon] .views button[aria-current=true]{box-shadow:0 0 18px color-mix(in srgb,var(--acc) 70%,transparent)}
+:root[data-skin=mini] .views,:root[data-skin=mini] .views button{border-radius:4px}
+.shead{padding:clamp(24px,4vw,44px) 0 6px;max-width:900px}
+.shead h1{font-size:clamp(30px,4.5vw,46px);font-weight:800;letter-spacing:-.03em}
+.shead .sub{margin:6px 0 18px}
+.shead .sform{position:relative}
+.shead .sform input{padding-left:44px;height:56px;font-size:17px}
+.shead .sform .btn{height:56px}
+.shead .sico{top:19px}
+#vsearch .band{padding-top:14px}
+@media (max-width:700px){
+  .views{order:3;flex-basis:100%}
+  .views button{flex:1;padding:10px 8px;font-size:14px}
+  .shead{padding-top:18px}
+  .shead .sform input{height:50px;font-size:16px}.shead .sform .btn{height:50px;padding:0 16px}
+  .shead .sico{top:16px}
+}
