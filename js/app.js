@@ -164,8 +164,25 @@ const libDoc = () => fs.collection('libraries').doc(uid);
 const cache = () => store.set(uid ? KEY+':'+uid : KEY, JSON.stringify(db));
 const fail = () => toast(t('t_savefail'));
 const clean = b => { const o = {}; for (const k of ['id','wd','title','authors','year','pages','cover','desc','cats','status','rating','fav','added','started','finished','note','series']) if (b[k] !== undefined) o[k] = b[k]; o.desc = String(o.desc||'').slice(0,1500); return o; };
-function putBook(b){ db.books[b.id] = b; cache(); if (uid) libDoc().collection('books').doc(b.id).set(clean(b)).catch(fail); syncStats(); }
-function dropBook(id){ delete db.books[id]; cache(); if (uid) libDoc().collection('books').doc(id).delete().catch(fail); syncStats(); }
+const PUBK = ['id','wd','title','authors','year','pages','cover','cats','status','rating','fav','added','started','finished','series'];
+const pubOf = b => { const o = {}; for (const k of PUBK) if (b[k] !== undefined && b[k] !== '') o[k] = b[k]; return o; };
+const pubOn = () => !!(uid && me && me.showBooks !== false);
+const pubCol = id => fs.collection('shelves').doc(id || uid).collection('books');
+function putBook(b){ db.books[b.id] = b; cache(); if (uid) { libDoc().collection('books').doc(b.id).set(clean(b)).catch(fail); if (pubOn()) pubCol().doc(b.id).set(pubOf(b)).catch(()=>{}); } syncStats(); }
+function dropBook(id){ delete db.books[id]; cache(); if (uid) { libDoc().collection('books').doc(id).delete().catch(fail); if (pubOn()) pubCol().doc(id).delete().catch(()=>{}); } syncStats(); }
+let pubSynced = false, booksReady = false;
+async function pubSync(force){
+  if (!uid || !me || !booksReady || (pubSynced && !force)) return; pubSynced = true;
+  try {
+    const snap = await pubCol().get(), have = {}; snap.forEach(d => { have[d.id] = JSON.stringify(d.data()); });
+    const ops = [];
+    if (me.showBooks === false) Object.keys(have).forEach(id => ops.push(['del', id]));
+    else { for (const b of Object.values(db.books)) { const v = pubOf(b), j = JSON.stringify(v); if (have[b.id] !== j) ops.push(['set', b.id, v]); }
+      Object.keys(have).forEach(id => { if (!db.books[id]) ops.push(['del', id]); }); }
+    for (let i = 0; i < ops.length; i += 400) { const bt = fs.batch();
+      ops.slice(i, i + 400).forEach(o => o[0] === 'del' ? bt.delete(pubCol().doc(o[1])) : bt.set(pubCol().doc(o[1]), o[2])); await bt.commit(); }
+  } catch(e) { pubSynced = false; }
+}
 let statsTimer = null, statsBusy = false;
 function syncStats(){
   if (!uid || !me) return; clearTimeout(statsTimer);
@@ -608,9 +625,9 @@ async function handleUser(u){
   enterApp(u);
 }
 function enterApp(u){
-  $('auth').hidden = true; uid = u.uid; renderMe();
+  $('auth').hidden = true; uid = u.uid; pubSynced = false; booksReady = false; renderMe();
   fs.collection('private').doc(uid).set({ email:u.email }).catch(()=>{});
-  unsubMe = fs.collection('users').doc(uid).onSnapshot(s => { if (!s.exists) return; me = s.data(); renderMe(); renderFoot(); if (me.banned) showAuth('banned'); }, () => {});
+  unsubMe = fs.collection('users').doc(uid).onSnapshot(s => { if (!s.exists) return; me = s.data(); renderMe(); renderFoot(); if (me.banned) showAuth('banned'); else pubSync(); }, () => {});
   if (unsubBooks) { unsubBooks(); unsubBooks = null; }
   loading = true;
   try { const raw = store.get(KEY+':'+uid); if (raw) { db = JSON.parse(raw); if (!db.books) db.books = {}; loading = false; } else db = { books:{} }; } catch(e) { db = { books:{} }; }
@@ -624,7 +641,7 @@ function enterApp(u){
       const moved = Object.values(old).filter(b => b && b.id && !bs[b.id]);
       if (snap.empty && moved.length) { moved.forEach(b => { bs[b.id] = b; libDoc().collection('books').doc(String(b.id)).set(clean(b)).catch(fail); }); store.del(KEY); }
     }
-    db.books = bs; loading = false; cache(); renderAll(); syncStats(); if (lastResults.length) renderResults();
+    db.books = bs; loading = false; booksReady = true; cache(); renderAll(); syncStats(); pubSync(); if (lastResults.length) renderResults();
   }, () => { loading = false; renderAll(); toast(t('t_loadfail')); });
 }
 
@@ -634,23 +651,71 @@ async function findProfile(nick){
   const id = n.data().uid, p = await fs.collection('users').doc(id).get();
   return p.exists ? Object.assign({ uid:id }, p.data()) : null;
 }
+const BANNERS = ['g0','g1','g2','g3','g4','g5'];
+function bannerCss(v){
+  if (okAva(v)) return `background-image:url("${v}")`;
+  return '';
+}
+const bannerCls = v => okAva(v) ? 'img' : (BANNERS.includes(v) ? v : 'g0');
+let profBooks = [], profTab = 'reading', profUser = null;
 async function openProfile(nick){
   dlg.dataset.kind = 'profile';
   dlg.innerHTML = `<div class="prof"><p class="note"><span class="spin"></span></p></div>`; if (!dlg.open) dlg.showModal();
   let p = null; try { p = await findProfile(String(nick).toLowerCase()); } catch(e) {}
   if (!p) { dlg.innerHTML = `<div class="prof" style="position:relative"><button class="x" type="button" onclick="this.closest('dialog').close()">×</button><h2>${esc(t('p_notfound'))}</h2></div>`; return; }
-  const own = p.uid === uid, s = p.stats || {};
+  profUser = p; const own = p.uid === uid;
+  profBooks = null;
+  if (own) profBooks = Object.values(db.books);
+  else if (p.showBooks !== false) { try { const sn = await pubCol(p.uid).get(); profBooks = []; sn.forEach(d => profBooks.push(d.data())); } catch(e) { profBooks = null; } }
+  const cnt = st => (profBooks||[]).filter(b => st === 'fav' ? b.fav : b.status === st).length;
+  profTab = cnt('reading') ? 'reading' : cnt('read') ? 'read' : cnt('want') ? 'want' : 'reading';
+  drawProfile();
+}
+function drawProfile(){
+  const p = profUser, own = p.uid === uid, bs = profBooks;
+  const s = own ? statsOf(books()) : (p.stats || {});
   const joined = p.createdAt ? new Date(p.createdAt).toLocaleDateString(t('_locale'), { month:'long', year:'numeric' }) : '';
-  dlg.innerHTML = `<div class="prof" style="position:relative"><button class="x" type="button" data-p="close" aria-label="${esc(t('close'))}">×</button>
-    ${ava(p,'xl')}<h2>@${esc(p.nick)}${p.role==='admin'?`<span class="badge">${esc(t('ad_admin'))}</span>`:''}</h2>
-    ${joined?`<p class="note" style="margin:6px 0 0">${esc(t('p_joined',{d:joined}))}</p>`:''}
+  const now = (bs||[]).filter(b => b.status === 'reading').sort((a,b) => (b.started||'').localeCompare(a.started||'') || (b.added||0) - (a.added||0))[0];
+  const tabs = [['reading','tab_reading'],['read','tab_read'],['want','tab_want'],['dropped','tab_dropped'],['fav','tab_fav']];
+  const cnt = st => (bs||[]).filter(b => st === 'fav' ? b.fav : b.status === st).length;
+  let list = (bs||[]).filter(b => profTab === 'fav' ? b.fav : b.status === profTab);
+  list.sort(profTab === 'read' ? (a,b) => (b.finished||'').localeCompare(a.finished||'') || (b.added||0) - (a.added||0) : (a,b) => (b.added||0) - (a.added||0));
+  let body;
+  if (bs === null) body = `<div class="empty">${esc(t(p.showBooks === false ? 'p_hidden' : 't_loadfail'))}</div>`;
+  else body = `<div class="tabs ptabs">${tabs.map(([k,l]) => `<button type="button" data-pt="${k}" aria-pressed="${profTab===k}">${esc(t(l))} <b>${cnt(k)}</b></button>`).join('')}</div>`
+    + (list.length ? `<div class="grid pgrid">${list.map((b,i) => `<button type="button" class="card" data-pb="${esc(b.id)}">${cover(b)}<h3>${esc(b.title)}</h3><p>${esc(b.authors||t('unknown_author'))}</p>${b.series&&b.series.name?`<p class="sr">${esc(t('in_series',{ s:b.series.name, n:b.series.n||'?' }))}</p>`:''}${b.rating?`<span class="stars">${starStr(b.rating)}</span>`:''}</button>`).join('')}</div>`
+      : `<div class="empty">${esc(t('p_empty_tab'))}</div>`);
+  dlg.innerHTML = `<div class="pro">
+    <div class="pban ${bannerCls(p.banner)}" style='${bannerCss(p.banner)}'><button class="x" type="button" data-p="close" aria-label="${esc(t('close'))}">×</button></div>
+    <div class="phead">${ava(p,'xl')}
+      <div class="pinfo"><h2>@${esc(p.nick)}${p.role==='admin'?`<span class="badge">${esc(t('ad_admin'))}</span>`:''}</h2>
+        ${joined?`<p class="note">${esc(t('p_joined',{d:joined}))}</p>`:''}</div>
+      <div class="acts">${own?`<button class="btn" type="button" data-p="edit">${esc(t('p_edit'))}</button>`:''}<button class="btn ghost" type="button" data-p="link">${esc(t('p_link'))}</button></div>
+    </div>
     ${p.bio?`<p class="bio">${esc(p.bio)}</p>`:''}
+    ${now?`<button type="button" class="pnow" data-pb="${esc(now.id)}">${cover(now)}<span><small>${esc(t('p_now'))}</small><b>${esc(now.title)}</b><em>${esc(now.authors||'')}</em></span></button>`:''}
     <div class="stats">${statTiles(s)}</div>
-    <div class="acts">${own?`<button class="btn" type="button" data-p="edit">${esc(t('p_edit'))}</button>`:''}<button class="btn ghost" type="button" data-p="link">${esc(t('p_link'))}</button></div></div>`;
-  dlg.querySelector('[data-p=close]').onclick = () => dlg.close();
-  dlg.querySelector('[data-p=link]').onclick = async () => { const url = location.origin + location.pathname + '#@' + p.nick;
-    try { await navigator.clipboard.writeText(url); toast(t('p_copied')); } catch(e) { toast(url); } };
-  if (own) dlg.querySelector('[data-p=edit]').onclick = openEdit;
+    ${body}</div>`;
+}
+dlg.addEventListener('click', async e => {
+  if (dlg.dataset.kind !== 'profile' || !profUser) return;
+  const b = e.target.closest('button'); if (!b) return; const p = profUser;
+  if (b.dataset.p === 'close') dlg.close();
+  else if (b.dataset.p === 'edit') openEdit();
+  else if (b.dataset.p === 'link') { const url = location.origin + location.pathname + '#@' + p.nick;
+    try { await navigator.clipboard.writeText(url); toast(t('p_copied')); } catch(err) { toast(url); } }
+  else if (b.dataset.pt) { profTab = b.dataset.pt; drawProfile(); }
+  else if (b.dataset.pb) { const bk = (profBooks||[]).find(x => x.id === b.dataset.pb); if (!bk) return;
+    if (db.books[bk.id]) openBook(db.books[bk.id]);
+    else { const c = {}; for (const k of ['id','wd','title','authors','year','pages','cover','cats','series']) if (bk[k] !== undefined) c[k] = bk[k]; openBook(c); } }
+});
+async function resizeBanner(file){
+  return new Promise((res, rej) => { const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => { const W = 1200, H = 360, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+      const r = Math.max(W / img.width, H / img.height), w = img.width * r, h = img.height * r;
+      x.drawImage(img, (W - w) / 2, (H - h) / 2, w, h); URL.revokeObjectURL(url);
+      for (const q of [.8, .7, .6, .5, .4]) { const d = c.toDataURL('image/jpeg', q); if (d.length < 280000) return res(d); } rej(); };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(); }; img.src = url; });
 }
 function resizeImage(file){
   return new Promise((res, rej) => { const img = new Image(), url = URL.createObjectURL(file);
@@ -660,12 +725,15 @@ function resizeImage(file){
     img.onerror = () => { URL.revokeObjectURL(url); rej(); }; img.src = url; });
 }
 function openEdit(){
-  dlg.dataset.kind = 'edit'; let avatar = me.avatar || '';
+  dlg.dataset.kind = 'edit'; let avatar = me.avatar || '', banner = me.banner || 'g0';
   dlg.innerHTML = `<form class="pedit" id="pf" style="position:relative" novalidate><button class="x" type="button" data-p="close" aria-label="${esc(t('close'))}">×</button>
     <h2 style="font-size:26px;margin-bottom:18px">${esc(t('p_edit'))}</h2>
     <div class="row"><span id="pav">${ava({ nick:me.nick, avatar },'xl')}</span><div style="display:flex;flex-direction:column;gap:8px">
       <button class="btn ghost" type="button" data-p="pick">${esc(t('p_avatar'))}</button><button class="btn ghost" type="button" data-p="rm">${esc(t('p_avatar_rm'))}</button>
       <input type="file" id="pfile" accept="image/*" hidden></div></div>
+    <div class="f">${esc(t('p_banner'))}<div class="bans" id="bans"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn ghost" type="button" data-p="bpick">${esc(t('p_banner_img'))}</button><input type="file" id="bfile" accept="image/*" hidden></div></div>
+    <label class="tog ptog"><span>${esc(t('p_show'))}<small>${esc(t('p_show_hint'))}</small></span><input type="checkbox" id="pshow" ${me.showBooks!==false?'checked':''}><i></i></label>
     <label class="f">${esc(t('a_nick'))}<input id="pn" maxlength="20" autocapitalize="off" spellcheck="false" value="${esc(me.nick)}"></label><div class="hint" id="pnh"></div>
     <label class="f">${esc(t('p_bio'))}<textarea id="pb" rows="4" maxlength="300" placeholder="${esc(t('p_bio_ph'))}">${esc(me.bio||'')}</textarea></label><div class="count" id="pbc"></div>
     <div class="err" id="perr" role="alert"></div>
@@ -673,12 +741,19 @@ function openEdit(){
   const cnt = () => $('pbc').textContent = $('pb').value.length + ' / 300'; cnt(); $('pb').addEventListener('input', cnt);
   $('pn').addEventListener('input', () => checkNick($('pn'), $('pnh'), me.nick));
   dlg.querySelector('[data-p=close]').onclick = () => dlg.close();
+  const drawBans = () => { $('bans').innerHTML = BANNERS.map(g => `<button type="button" class="pban ${g}" data-b="${g}" aria-pressed="${banner===g}"></button>`).join('')
+    + (okAva(banner) ? `<button type="button" class="pban img" data-b="img" aria-pressed="true" style='${bannerCss(banner)}'></button>` : ''); };
+  drawBans();
+  $('bans').onclick = e => { const x = e.target.closest('[data-b]'); if (!x || x.dataset.b === 'img') return; banner = x.dataset.b; drawBans(); };
+  dlg.querySelector('[data-p=bpick]').onclick = () => $('bfile').click();
+  $('bfile').onchange = async e => { const f = e.target.files[0]; if (!f) return;
+    try { banner = await resizeBanner(f); drawBans(); } catch(err) { toast(t('p_badimg')); } e.target.value = ''; };
   dlg.querySelector('[data-p=pick]').onclick = () => $('pfile').click();
   dlg.querySelector('[data-p=rm]').onclick = () => { avatar = ''; $('pav').innerHTML = ava({ nick:me.nick, avatar },'xl'); };
   $('pfile').onchange = async e => { const f = e.target.files[0]; if (!f) return;
     try { avatar = await resizeImage(f); $('pav').innerHTML = ava({ nick:me.nick, avatar },'xl'); } catch(err) { toast(t('p_badimg')); } e.target.value = ''; };
   $('pf').addEventListener('submit', async e => { e.preventDefault();
-    const nick = $('pn').value.trim().toLowerCase(), bio = $('pb').value.trim().slice(0,300), btn = $('pf').querySelector('[type=submit]');
+    const showBooks = $('pshow').checked, nick = $('pn').value.trim().toLowerCase(), bio = $('pb').value.trim().slice(0,300), btn = $('pf').querySelector('[type=submit]');
     if (!NICK_RE.test(nick)) { $('perr').textContent = t('nick_bad'); return; }
     btn.disabled = true;
     try {
@@ -686,10 +761,10 @@ function openEdit(){
       if (nick !== me.nick) {
         if (!(await nickFree(nick))) { $('perr').textContent = t('nick_taken'); btn.disabled = false; return; }
         const b = fs.batch(), old = me.nick;
-        b.set(fs.collection('nicknames').doc(nick), { uid }); b.update(ref, { nick, bio, avatar }); b.delete(fs.collection('nicknames').doc(old));
+        b.set(fs.collection('nicknames').doc(nick), { uid }); b.update(ref, { nick, bio, avatar, banner, showBooks }); b.delete(fs.collection('nicknames').doc(old));
         await b.commit(); toast(t('p_nick_changed'));
-      } else { await ref.update({ bio, avatar }); toast(t('p_saved')); }
-      Object.assign(me, { nick, bio, avatar }); renderMe(); renderFoot(); openProfile(nick);
+      } else { await ref.update({ bio, avatar, banner, showBooks }); toast(t('p_saved')); }
+      const was = me.showBooks !== false; Object.assign(me, { nick, bio, avatar, banner, showBooks }); if (was !== showBooks) pubSync(true); renderMe(); renderFoot(); openProfile(nick);
     } catch(err) { $('perr').textContent = t('t_savefail'); btn.disabled = false; }
   });
 }
@@ -744,7 +819,8 @@ dlg.addEventListener('click', async e => {
   }
   if (act === 'cancel') { drawUsers(); return; }
   if (act === 'del2') {
-    try { const bt = fs.batch(); bt.delete(fs.collection('users').doc(u.uid)); bt.delete(fs.collection('nicknames').doc(u.nick)); await bt.commit();
+    try { const sn = await pubCol(u.uid).get().catch(() => null); if (sn) for (let i = 0; i < sn.docs.length; i += 400) { const b2 = fs.batch(); sn.docs.slice(i, i + 400).forEach(d => b2.delete(d.ref)); await b2.commit(); }
+      const bt = fs.batch(); bt.delete(fs.collection('users').doc(u.uid)); bt.delete(fs.collection('nicknames').doc(u.nick)); await bt.commit();
       adminUsers = adminUsers.filter(x => x.uid !== u.uid); drawUsers(); toast(t('ad_deleted')); } catch(err) { toast(t('ad_err')); }
   }
 });

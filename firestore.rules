@@ -14,7 +14,9 @@ service cloud.firestore {
     function validNick(n) { return n is string && n.matches('^[a-z0-9_]{3,20}$'); }
     function validProfile(d) {
       return validNick(d.nick) && d.bio is string && d.bio.size() <= 300
-        && d.avatar is string && d.avatar.size() < 150000 && d.stats is map;
+        && d.avatar is string && d.avatar.size() < 150000 && d.stats is map
+        && d.get('banner', '') is string && d.get('banner', '').size() < 300000
+        && d.get('showBooks', true) is bool;
     }
 
     // ники: каждый ник может занять только один человек
@@ -33,12 +35,12 @@ service cloud.firestore {
     match /users/{uid} {
       allow read: if true;
       allow create: if isMe(uid)
-        && request.resource.data.keys().hasOnly(['nick', 'bio', 'avatar', 'createdAt', 'stats'])
+        && request.resource.data.keys().hasOnly(['nick', 'bio', 'avatar', 'createdAt', 'stats', 'banner', 'showBooks'])
         && validProfile(request.resource.data)
         && getAfter(/databases/$(database)/documents/nicknames/$(request.resource.data.nick)).data.uid == uid;
       allow update: if (isMe(uid)
           && resource.data.get('banned', false) != true
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nick', 'bio', 'avatar', 'stats'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nick', 'bio', 'avatar', 'stats', 'banner', 'showBooks'])
           && validProfile(request.resource.data)
           && (request.resource.data.nick == resource.data.nick
               || getAfter(/databases/$(database)/documents/nicknames/$(request.resource.data.nick)).data.uid == uid))
@@ -52,6 +54,17 @@ service cloud.firestore {
       allow create, update: if isMe(uid)
         && request.resource.data.keys().hasOnly(['email'])
         && request.resource.data.email == request.auth.token.email;
+    }
+
+    // витрина: книги, которые видны в профиле (без заметок); скрывается настройкой профиля
+    match /shelves/{uid}/books/{id} {
+      allow read: if true;
+      allow create, update: if isMe(uid) && verified() && notBanned(uid)
+        && userDoc(uid).data.get('showBooks', true) != false
+        && request.resource.data.keys().hasOnly(['id', 'wd', 'title', 'authors', 'year', 'pages', 'cover', 'cats', 'status', 'rating', 'fav', 'added', 'started', 'finished', 'series'])
+        && request.resource.data.title is string && request.resource.data.title.size() < 500
+        && request.resource.data.get('cover', '') is string && request.resource.data.get('cover', '').size() < 2000;
+      allow delete: if isMe(uid) || isAdmin();
     }
 
     // книги: свои читает и пишет только владелец (с подтверждённой почтой), админ может смотреть
