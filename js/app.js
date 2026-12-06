@@ -182,7 +182,8 @@ function gMap(it){
   return b;
 }
 async function searchGoogle(q){
-  const j = await getJSON('https://www.googleapis.com/books/v1/volumes?maxResults=30&printType=books&q=' + encodeURIComponent(q) + GKEY());
+  const u = 'https://www.googleapis.com/books/v1/volumes?maxResults=30&printType=books&q=' + encodeURIComponent(q) + GKEY();
+  const j = await getJSON(u).catch(() => getJSON(u + '&country=US'));
   return (j.items||[]).map(gMap).filter(b => b.title);
 }
 async function searchOL(q){
