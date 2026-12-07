@@ -46,7 +46,7 @@ function setLang(l){
 $('langb').addEventListener('click', e => { e.stopPropagation(); $('menu').hidden = true; const m = $('lmenu'); m.hidden = !m.hidden; $('langb').setAttribute('aria-expanded', !m.hidden); });
 $('lmenu').addEventListener('click', e => { const b = e.target.closest('[data-l]'); if (!b) return; $('lmenu').hidden = true; setLang(b.dataset.l); });
 let view = 'shelves';
-function searchIdle(){ if (lastQ) return; $('rtitle').textContent = ''; $('rbody').innerHTML = `<div class="empty">${esc(t('search_hint'))}</div>`; }
+function searchIdle(){ if (lastQ) return; $('rtitle').textContent = ''; $('rbody').innerHTML = `<div class="empty"><img class="tym" src="img/tyun-wave.svg" alt="">${esc(t('search_hint'))}</div>`; }
 function setView(v, noFocus){
   view = v; $('vshelves').hidden = v !== 'shelves'; $('vsearch').hidden = v !== 'search';
   document.querySelectorAll('#views [data-v]').forEach(b => b.setAttribute('aria-current', String(b.dataset.v === v)));
@@ -84,6 +84,7 @@ function applyTheme(){
   const r = document.documentElement.style, th = theme.id==='custom' ? theme : (THEMES[theme.id]||THEMES.soft);
   ['--bg','--ink','--acc','--onacc','color-scheme'].forEach(v=>r.removeProperty(v));
   const sk = effSkin(theme); document.documentElement.dataset.skin = sk; $('glow').checked = sk === 'neon';
+  if (snow && snow.on) snow.col = lum(getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#fff') > .55 ? '125,150,200' : '255,255,255';
   if (okHex(th.bg)) { const dark = lum(th.bg) < .3; r.setProperty('--bg', th.bg); r.setProperty('--ink', okHex(th.ink) ? th.ink : dark ? '#f3f0f4' : '#17151a'); r.setProperty('color-scheme', dark ? 'dark' : 'light'); }
   if (okHex(th.acc)) { r.setProperty('--acc', th.acc); r.setProperty('--onacc', lum(th.acc) > .45 ? '#111' : '#fff'); }
   $('cbg').value = okHex(th.bg) ? th.bg : (matchMedia('(prefers-color-scheme: dark)').matches ? '#121014' : '#ffffff');
@@ -106,6 +107,31 @@ const customOf = () => { const base = theme.id === 'custom' ? theme : (THEMES[th
 $('cbg').addEventListener('change', () => setTheme(customOf())); $('cacc').addEventListener('change', () => setTheme(customOf()));
 $('cbg').addEventListener('input', () => { theme = customOf(); applyTheme(); });
 $('cacc').addEventListener('input', () => { theme = customOf(); applyTheme(); });
+/* ---------- новогодний снег ---------- */
+const snow = { on:false, raf:0, flakes:[], ctx:null, w:0, h:0, col:'#fff' };
+function snowDefault(){ const v = store.get(KEY+':snow'); if (v === '1' || v === '0') return v === '1'; const m = new Date().getMonth(); return m === 11 || m === 0; }
+function snowResize(){ const c = $('snow'), r = Math.min(devicePixelRatio || 1, 2); snow.w = innerWidth; snow.h = innerHeight; c.width = snow.w * r; c.height = snow.h * r; snow.ctx.setTransform(r, 0, 0, r, 0, 0); }
+function snowStart(){
+  const c = $('snow'); snow.ctx = c.getContext('2d'); snowResize(); c.hidden = false;
+  const few = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const n = Math.round(Math.min(70, snow.w / (few ? 40 : 20)));
+  snow.flakes = Array.from({ length:n }, () => ({ x:Math.random() * snow.w, y:Math.random() * snow.h, r:1 + Math.random() * 2.4, v:(few ? .15 : .35) + Math.random() * .6, p:Math.random() * 6.28, a:.35 + Math.random() * .5 }));
+  snow.col = lum(getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#fff') > .55 ? '125,150,200' : '255,255,255';
+  cancelAnimationFrame(snow.raf); let last = performance.now();
+  const step = now => { const dt = Math.min(50, now - last) / 16.7; last = now; const x = snow.ctx; x.clearRect(0, 0, snow.w, snow.h);
+    for (const f of snow.flakes) { f.y += f.v * dt; f.p += .01 * dt; f.x += Math.sin(f.p) * .3 * dt;
+      if (f.y > snow.h + 5) { f.y = -5; f.x = Math.random() * snow.w; } if (f.x > snow.w + 5) f.x = -5; if (f.x < -5) f.x = snow.w + 5;
+      x.beginPath(); x.arc(f.x, f.y, f.r, 0, 6.283); x.fillStyle = `rgba(${snow.col},${f.a})`; x.fill(); }
+    snow.raf = requestAnimationFrame(step); };
+  snow.raf = requestAnimationFrame(step);
+}
+function setSnow(on, save){
+  snow.on = on; $('snowt').checked = on; if (save) store.set(KEY+':snow', on ? '1' : '0');
+  if (on) { document.documentElement.dataset.snow = '1'; snowStart(); }
+  else { delete document.documentElement.dataset.snow; cancelAnimationFrame(snow.raf); $('snow').hidden = true; }
+}
+$('snowt').addEventListener('change', e => setSnow(e.target.checked, true));
+addEventListener('resize', () => { if (snow.on) snowResize(); });
 $('glow').addEventListener('change', e => { const sk = effSkin(theme); setTheme(Object.assign({}, theme, { skin: e.target.checked ? 'neon' : (sk === 'neon' ? '' : sk) })); });
 
 /* ================= книги: вид ================= */
@@ -134,7 +160,7 @@ function renderTop(){
   $('nowt').textContent = t(reading.length || !read.length ? 'now_reading' : 'recent_read');
   $('shelf').innerHTML = onShelf.length ? onShelf.map(b=>`<button type="button" class="bk card" data-id="${esc(b.id)}">${cover(b)}<h3>${esc(b.title)}</h3>
       <span class="tag">${b.rating?'<span class="stars">'+starStr(b.rating)+'</span>':esc(b.authors||'')}</span></button>`).join('')
-    : `<p class="empty-shelf">${esc(t('shelf_empty'))}</p>`;
+    : `<p class="empty-shelf"><img class="tym" src="img/tyun-wave.svg" alt=""><span>${esc(t('shelf_empty'))}</span></p>`;
 }
 function renderTabs(){
   const all = books(), cnt = k => k==='all'?all.length : k==='fav'?all.filter(b=>b.fav).length : all.filter(b=>b.status===k).length;
@@ -149,7 +175,7 @@ function renderMine(){
     title:(a,b)=>a.title.localeCompare(b.title), author:(a,b)=>(a.authors||'').localeCompare(b.authors||''),
     series:(a,b)=>(!a.series)-(!b.series) || norm(a.series&&a.series.name).localeCompare(norm(b.series&&b.series.name)) || (parseFloat(a.series&&a.series.n)||0)-(parseFloat(b.series&&b.series.n)||0) }[so];
   list.sort(cmp);
-  if (!list.length) { $('mine').innerHTML = `<div class="empty">${esc(t(books().length ? 'empty_tab' : 'empty_lib'))}</div>`; return; }
+  if (!list.length) { $('mine').innerHTML = `<div class="empty">${books().length ? '' : '<img class="tym" src="img/tyun-wave.svg" alt="">'}${esc(t(books().length ? 'empty_tab' : 'empty_lib'))}</div>`; return; }
   $('mine').innerHTML = '<div class="grid">' + list.map(b => `<button type="button" class="card" data-id="${esc(b.id)}">
     <span style="position:relative;display:block">${cover(b)}${b.fav?'<span class="heart">♥</span>':''}</span>
     <h3>${esc(b.title)}</h3><p>${esc(b.authors||t('unknown_author'))}</p>${b.series&&b.series.name?`<p class="sr">${esc(t('in_series',{ s:b.series.name, n:b.series.n||'?' }))}</p>`:''}${b.rating?`<span class="stars">${starStr(b.rating)}</span>`:tab==='all'&&ST.includes(b.status)?`<span class="pill ${b.status==='read'?'read':''}">${esc(t('sh_'+b.status))}</span>`:''}</button>`).join('') + '</div>';
@@ -316,7 +342,7 @@ async function loadMore(){
 }
 function renderResults(){
   $('rtitle').textContent = t(lastResults.length ? 'found' : 'notfound', { q:lastQ });
-  if (!lastResults.length) { $('rbody').innerHTML = `<div class="empty">${esc(t('notfound_hint'))}</div>`; return; }
+  if (!lastResults.length) { $('rbody').innerHTML = `<div class="empty"><img class="tym" src="img/tyun-sad.svg" alt="">${esc(t('notfound_hint'))}</div>`; return; }
   $('rbody').innerHTML = '<div class="grid res">' + lastResults.map((b,i) => { const mine = db.books[b.id];
     return `<div class="card"><button type="button" class="card" data-ri="${i}" style="width:100%">${cover(b)}<h3>${esc(b.title)}</h3><p>${esc(b.authors||t('unknown_author'))}${b.year?' · '+esc(b.year):''}</p></button>
       <div class="acts">${ST.slice(0,3).map(s=>`<button type="button" data-ri="${i}" data-st="${s}" class="${mine&&mine.status===s?'on':''}">${esc(t('sh_'+s))}</button>`).join('')}</div></div>`;
@@ -328,6 +354,13 @@ $('rbody').addEventListener('click', e => {
   const b = e.target.closest('[data-ri]'); if (!b) return; const src = lastResults[+b.dataset.ri];
   if (b.dataset.st) { setStatus(src, b.dataset.st); renderResults(); } else openBook(db.books[src.id] || src);
 });
+function cheer(){
+  document.querySelectorAll('.cheer').forEach(x => x.remove());
+  const c = document.createElement('div'); c.className = 'cheer'; c.setAttribute('aria-hidden','true');
+  let hs = ''; for (let i = 0; i < 9; i++) { const a = -150 + i * 15 + Math.random() * 8, d = 60 + Math.random() * 50;
+    hs += `<i style="--x:${Math.cos(a*Math.PI/180)*d}px;--y:${Math.sin(a*Math.PI/180)*d}px;--d:${i*40}ms;--s:${.7+Math.random()*.6}"><svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.1 0 3.6 1.2 4.3 2.4.7-1.2 2.2-2.4 4.3-2.4 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21z"/></svg></i>`; }
+  c.innerHTML = `<img src="img/tyun-happy.svg" alt="">${hs}`; document.body.appendChild(c); setTimeout(() => c.remove(), 2200);
+}
 function setStatus(src, st){
   const had = db.books[src.id];
   if (had && had.status === st) { toast(t('t_already', { s:t('st_'+st) })); return; }
@@ -335,7 +368,7 @@ function setStatus(src, st){
   b.status = st;
   if (st === 'reading' && !b.started) b.started = today();
   if (st === 'read' && !b.finished) b.finished = today();
-  putBook(b); renderAll(); toast(t('t_moved', { t:b.title, s:t('st_'+st) }));
+  putBook(b); renderAll(); toast(t('t_moved', { t:b.title, s:t('st_'+st) })); if (st === 'read') cheer();
 }
 
 /* ================= окно книги ================= */
@@ -452,11 +485,12 @@ dlg.addEventListener('click', e => {
   if (a === 'del') { dropBook(cur.id); dlg.close(); renderAll(); if (lastResults.length) renderResults(); toast(t('t_removed')); }
   if (a === 'save') {
     if (!cur.status) cur.status = cur.rating ? 'read' : 'want';
+    const wasRead = !!(db.books[cur.id] && db.books[cur.id].status === 'read');
     if (serEdit && $('sname')) { const nm = $('sname').value.trim(), n = $('snum').value.trim(); if (nm) cur.series = { id:(cur.series && cur.series.name === nm && cur.series.id) || '', name:nm, n }; else delete cur.series; serEdit = false; }
     cur.started = $('fs').value; cur.finished = $('ff').value; cur.note = $('fn').value.trim();
     if (!cur.added) cur.added = Date.now();
     if (cur.status==='read' && !cur.finished) cur.finished = today();
-    putBook(cur); dlg.close(); renderAll(); if (lastResults.length) renderResults(); toast(t('t_saved'));
+    putBook(cur); dlg.close(); renderAll(); if (lastResults.length) renderResults(); toast(t('t_saved')); if (cur.status === 'read' && !wasRead) cheer();
   }
 });
 dlg.addEventListener('input', () => { if (cur && dlg.dataset.kind === 'book') cur._touched = true; });
@@ -836,7 +870,7 @@ dlg.addEventListener('click', async e => {
 });
 
 /* ================= запуск ================= */
-applyStatic(); applyTheme();
+applyStatic(); applyTheme(); setSnow(snowDefault(), false);
 { let v0 = 'shelves'; try { v0 = sessionStorage.getItem('tb.view') || 'shelves'; } catch(e) {} setView(v0, true); searchIdle(); }
 if (cloud) {
   firebase.initializeApp(window.FIREBASE_CONFIG);

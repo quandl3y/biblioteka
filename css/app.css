@@ -357,3 +357,19 @@ dialog[data-kind=profile]{width:min(1100px,96vw)}
 /* «Запомнить меня» */
 .rem{display:flex;align-items:center;gap:10px;margin:4px 0 12px;font-size:14px;color:var(--ink);cursor:pointer;user-select:none}
 .rem input{width:20px;height:20px;accent-color:var(--acc);margin:0;flex:none}
+/* Тютюнь по сайту */
+.tym{display:block;width:110px;height:110px;margin:0 auto 10px}
+.empty-shelf{display:flex;align-items:center;gap:14px}
+.empty-shelf .tym{width:84px;height:84px;margin:0;flex:none}
+.cheer{position:fixed;left:50%;bottom:90px;width:120px;height:120px;margin-left:-60px;z-index:30;pointer-events:none}
+.cheer img{width:120px;height:120px;animation:chUp 2.2s cubic-bezier(.3,1.4,.5,1) forwards}
+.cheer i{position:absolute;left:50px;top:40px;width:22px;height:22px;opacity:0;animation:chH 1.4s ease-out forwards;animation-delay:calc(.25s + var(--d))}
+.cheer i svg{width:100%;height:100%;fill:#ff6fa3;transform:scale(var(--s))}
+@keyframes chUp{0%{transform:translateY(60px) scale(.4);opacity:0}18%{transform:translateY(-8px) scale(1.05);opacity:1}30%{transform:none}80%{transform:none;opacity:1}100%{transform:translateY(20px) scale(.8);opacity:0}}
+@keyframes chH{0%{opacity:0;transform:translate(0,0) scale(.3)}20%{opacity:1}100%{opacity:0;transform:translate(var(--x),var(--y)) scale(1)}}
+@media (prefers-reduced-motion:reduce){ .cheer img{animation:chUp 2.2s ease forwards!important} .cheer i{animation:chH 1.4s ease-out forwards!important;animation-delay:calc(.25s + var(--d))!important} }
+/* новогодний режим */
+#snow{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:9}
+#snow[hidden]{display:none}
+.tyun .ty-hat{display:none}
+:root[data-snow] .tyun .ty-hat{display:inline}
