@@ -328,3 +328,23 @@ dialog[data-kind=profile]{width:min(1100px,96vw)}
   .pro .tabs{margin-left:2px;margin-right:2px}
   .pgrid{grid-template-columns:repeat(3,1fr);gap:12px}
 }
+/* Тютюнь — талисман у логотипа */
+.logo{display:flex;align-items:flex-end;gap:6px;position:relative}
+.logo .tyun{width:50px;height:50px;flex:none;margin:-8px 0 -6px -4px;overflow:visible;transform-origin:50% 100%;animation:tyBob 3.2s ease-in-out infinite}
+.logo .lw{padding-bottom:3px}
+.logo .lt{background:linear-gradient(90deg,#ff6fa3,#ff9cc2);-webkit-background-clip:text;background-clip:text;color:transparent}
+.tyun .ty-tail{transform-origin:80px 96px;animation:tyTail 2.4s ease-in-out infinite}
+.tyun .ty-eyes{transform-origin:60px 56px;animation:tyBlink 4.6s infinite}
+.logo:hover .tyun{animation-duration:1.2s}
+.tyun.hop{animation:tyHop .6s cubic-bezier(.3,1.6,.5,1)}
+@keyframes tyBob{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-1.5px) rotate(-2deg)}}
+@keyframes tyTail{0%,100%{transform:rotate(0)}50%{transform:rotate(-14deg)}}
+@keyframes tyBlink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+@keyframes tyHop{0%{transform:translateY(0) scale(1)}30%{transform:translateY(-10px) scale(1.06,.95)}60%{transform:translateY(0) scale(1.08,.9)}100%{transform:none}}
+.logo .tyh{position:absolute;bottom:24px;display:block;line-height:0;pointer-events:none;animation:tyHeart 1.2s ease-out forwards}
+@keyframes tyHeart{0%{opacity:0;transform:translateY(0) scale(.5)}20%{opacity:1}100%{opacity:0;transform:translateY(-34px) scale(1.2)}}
+:root[data-skin=neon] .logo .tyun{filter:drop-shadow(0 0 8px #ff7fac)}
+.abox .logo.amas{background:none;width:96px;height:96px}
+.abox .logo.amas img{width:96px;height:96px}
+@media (max-width:700px){ .logo .tyun{width:42px;height:42px;margin:-6px 0 -4px -2px} }
+@media (prefers-reduced-motion:reduce){ .tyun,.tyun *{animation:none!important} }

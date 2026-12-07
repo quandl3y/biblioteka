@@ -55,7 +55,11 @@ function setView(v, noFocus){
   if (v === 'search' && !noFocus && !lastResults.length && matchMedia('(min-width:701px)').matches) $('q').focus();
 }
 $('views').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) setView(b.dataset.v); });
-$('logo').addEventListener('click', e => { e.preventDefault(); setView('shelves'); });
+$('logo').addEventListener('click', e => { e.preventDefault(); setView('shelves');
+  const m = $('logo').querySelector('.tyun'); if (!m) return;
+  m.classList.remove('hop'); void m.offsetWidth; m.classList.add('hop');
+  const hrt = document.createElement('i'); hrt.className = 'tyh'; hrt.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="#ff6fa3" d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.1 0 3.6 1.2 4.3 2.4.7-1.2 2.2-2.4 4.3-2.4 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21z"/></svg>';
+  hrt.style.left = (14 + Math.random() * 20) + 'px'; $('logo').appendChild(hrt); setTimeout(() => hrt.remove(), 1200); });
 $('alang').addEventListener('change', e => setLang(e.target.value));
 
 function toast(msg){ const el = $('toast'); el.textContent = msg; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(()=>el.classList.remove('show'), 2600); }
@@ -510,7 +514,7 @@ const field = (id, key, type, ac, extra) => `<label class="f">${esc(t(key))}<inp
 function renderAuth(keep){
   const vals = {}; if (keep) document.querySelectorAll('#abox input').forEach(i => vals[i.id] = i.value);
   const u = fbAuth && fbAuth.currentUser, email = u ? u.email : '';
-  const head = (h, p) => `<div class="logo"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="var(--acc)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6.5A2.5 2.5 0 0 0 4 21.5 2.5 2.5 0 0 0 6.5 24H19"/><path d="M9 7h6"/></svg></div><h2>${esc(h)}</h2><p>${esc(p)}</p>`;
+  const head = (h, p) => `<div class="logo amas"><img src="img/tyun.svg" alt=""></div><h2>${esc(h)}</h2><p>${esc(p)}</p>`;
   const msg = `<div class="err" id="aerr" role="alert">${esc(aMsg)}</div>${aOk?`<div class="okmsg">${esc(aOk)}</div>`:''}`;
   let html = '';
   if (mode === 'login') html = `<form id="af" novalidate>${head(t('a_login_h'), t('a_login_p'))}${field('ae','a_email','email','email')}${field('aw','a_pass','password','current-password')}${msg}
