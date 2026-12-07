@@ -510,18 +510,20 @@ const AERR = { 'auth/invalid-email':'e_invalid_email', 'auth/email-already-in-us
   'auth/network-request-failed':'e_net', 'auth/unauthorized-domain':'e_domain', 'auth/operation-not-allowed':'e_disabled' };
 const errText = err => AERR[err && err.code] ? t(AERR[err.code]) : t('e_other', { c:(err && (err.code || err.message)) || '?' });
 let mode = 'login', registering = false, verifyTimer = null, resendAt = 0, aMsg = '', aOk = '';
-const field = (id, key, type, ac, extra) => `<label class="f">${esc(t(key))}<input id="${id}" type="${type}" autocomplete="${ac}" ${extra||''}></label>`;
+const NAMES = { ae:'email', aw:'password', aw2:'password2', an:'nickname' };
+const field = (id, key, type, ac, extra) => `<label class="f">${esc(t(key))}<input id="${id}" name="${NAMES[id]||id}" type="${type}" autocomplete="${ac}" ${extra||''}></label>`;
+const remBox = () => `<label class="rem"><input type="checkbox" id="arem" ${store.get(KEY+':rem') === '0' ? '' : 'checked'}><span>${esc(t('a_remember'))}</span></label>`;
 function renderAuth(keep){
   const vals = {}; if (keep) document.querySelectorAll('#abox input').forEach(i => vals[i.id] = i.value);
   const u = fbAuth && fbAuth.currentUser, email = u ? u.email : '';
   const head = (h, p) => `<div class="logo amas"><img src="img/tyun.svg" alt=""></div><h2>${esc(h)}</h2><p>${esc(p)}</p>`;
   const msg = `<div class="err" id="aerr" role="alert">${esc(aMsg)}</div>${aOk?`<div class="okmsg">${esc(aOk)}</div>`:''}`;
   let html = '';
-  if (mode === 'login') html = `<form id="af" novalidate>${head(t('a_login_h'), t('a_login_p'))}${field('ae','a_email','email','email')}${field('aw','a_pass','password','current-password')}${msg}
+  if (mode === 'login') html = `<form id="af" novalidate>${head(t('a_login_h'), t('a_login_p'))}${field('ae','a_email','email','username')}${field('aw','a_pass','password','current-password')}${remBox()}${msg}
     <button class="btn" type="submit" id="ab">${esc(t('a_login_btn'))}</button>
     <div class="links"><button type="button" class="lk" data-go="register">${esc(t('a_to_reg'))}</button><button type="button" class="lk" data-go="forgot">${esc(t('a_forgot'))}</button></div></form>`;
   if (mode === 'register') html = `<form id="af" novalidate>${head(t('a_reg_h'), t('a_reg_p'))}${field('an','a_nick','text','username','maxlength="20" autocapitalize="off" spellcheck="false"')}<div class="hint" id="nh"></div>
-    ${field('ae','a_email','email','email')}${field('aw','a_pass','password','new-password')}${field('aw2','a_pass2','password','new-password')}${msg}
+    ${field('ae','a_email','email','email')}${field('aw','a_pass','password','new-password')}${field('aw2','a_pass2','password','new-password')}${remBox()}${msg}
     <button class="btn" type="submit" id="ab">${esc(t('a_reg_btn'))}</button>
     <div class="links"><button type="button" class="lk" data-go="login">${esc(t('a_to_login'))}</button></div></form>`;
   if (mode === 'forgot') html = `<form id="af" novalidate>${head(t('a_forgot_h'), t('a_forgot_p'))}${field('ae','a_email','email','email')}${msg}
@@ -537,6 +539,7 @@ function renderAuth(keep){
   if (mode === 'banned') html = `<div>${head(t('a_banned_h'), t('a_banned_p'))}<button class="btn" type="button" id="alogout">${esc(t('a_logout'))}</button></div>`;
   $('abox').innerHTML = html;
   for (const [k,v] of Object.entries(vals)) if ($(k)) $(k).value = v;
+  if (mode === 'login' && $('ae') && !$('ae').value) $('ae').value = store.get(KEY+':email') || '';
   if ($('an')) { $('an').addEventListener('input', () => checkNick($('an'), $('nh'))); if ($('an').value) checkNick($('an'), $('nh')); }
   if ($('alogout')) $('alogout').onclick = () => fbAuth.signOut();
   if ($('vcheck')) $('vcheck').onclick = () => checkVerified(true);
@@ -590,6 +593,9 @@ async function onAuthSubmit(e){
   const btn = $('ab'), em = $('ae') ? $('ae').value.trim() : '', pw = $('aw') ? $('aw').value : '';
   const setErr = m => { $('aerr').textContent = m; };
   btn.disabled = true;
+  if ($('arem')) { const rem = $('arem').checked; store.set(KEY+':rem', rem ? '1' : '0');
+    if (rem && em) store.set(KEY+':email', em); else if (!rem) store.del(KEY+':email');
+    try { await fbAuth.setPersistence(rem ? firebase.auth.Auth.Persistence.LOCAL : firebase.auth.Auth.Persistence.SESSION); } catch(err) {} }
   try {
     if (mode === 'login') await fbAuth.signInWithEmailAndPassword(em, pw);
     if (mode === 'forgot') {

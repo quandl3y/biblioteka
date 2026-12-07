@@ -333,8 +333,8 @@ dialog[data-kind=profile]{width:min(1100px,96vw)}
 .logo .tyun{width:50px;height:50px;flex:none;margin:-8px 0 -6px -4px;overflow:visible;transform-origin:50% 100%;animation:tyBob 3.2s ease-in-out infinite}
 .logo .lw{padding-bottom:3px}
 .logo .lt{background:linear-gradient(90deg,#ff6fa3,#ff9cc2);-webkit-background-clip:text;background-clip:text;color:transparent}
-.tyun .ty-tail{transform-origin:80px 96px;animation:tyTail 2.4s ease-in-out infinite}
-.tyun .ty-eyes{transform-origin:60px 56px;animation:tyBlink 4.6s infinite}
+.tyun .ty-tail{transform-box:fill-box;transform-origin:0% 80%;animation:tyTail 2.4s ease-in-out infinite}
+.tyun .ty-eyes{transform-box:fill-box;transform-origin:50% 50%;animation:tyBlink 4.6s infinite}
 .logo:hover .tyun{animation-duration:1.2s}
 .tyun.hop{animation:tyHop .6s cubic-bezier(.3,1.6,.5,1)}
 @keyframes tyBob{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-1.5px) rotate(-2deg)}}
@@ -347,4 +347,13 @@ dialog[data-kind=profile]{width:min(1100px,96vw)}
 .abox .logo.amas{background:none;width:96px;height:96px}
 .abox .logo.amas img{width:96px;height:96px}
 @media (max-width:700px){ .logo .tyun{width:42px;height:42px;margin:-6px 0 -4px -2px} }
-@media (prefers-reduced-motion:reduce){ .tyun,.tyun *{animation:none!important} }
+/* у айфона с «Уменьшением движения» общие анимации выключены, а Тютюнь всё равно тихонько живёт */
+@media (prefers-reduced-motion:reduce){
+  .logo .tyun .ty-tail{animation:tyTail 2.4s ease-in-out infinite!important}
+  .logo .tyun .ty-eyes{animation:tyBlink 4.6s infinite!important}
+  .logo .tyun.hop{animation:tyHop .6s cubic-bezier(.3,1.6,.5,1)!important}
+  .logo .tyh{animation:tyHeart 1.2s ease-out forwards!important}
+}
+/* «Запомнить меня» */
+.rem{display:flex;align-items:center;gap:10px;margin:4px 0 12px;font-size:14px;color:var(--ink);cursor:pointer;user-select:none}
+.rem input{width:20px;height:20px;accent-color:var(--acc);margin:0;flex:none}
